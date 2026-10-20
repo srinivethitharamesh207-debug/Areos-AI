@@ -58,20 +58,23 @@ export const OverviewPage = {
       <div class="grid grid-cols-2 gap-2.5">
         <!-- Stat 1: Portfolio Value -->
         <div class="bg-obsidian-card border border-obsidian-border rounded-2xl p-3.5 hover:border-obsidian-cyan/30 transition-all flex flex-col justify-between">
-          <div class="text-[10px] text-obsidian-textSecondary uppercase font-mono tracking-wider">Portfolio Value</div>
-          <div class="mt-2 text-lg sm:text-xl font-bold font-mono tracking-tight text-obsidian-textPrimary">$48,281.42</div>
-          <div class="mt-1 flex items-center space-x-1 text-[11px] font-mono text-obsidian-positive">
+          <div class="text-[10px] text-obsidian-textSecondary uppercase font-mono tracking-wider flex items-center justify-between">
+            <span>Portfolio Value</span>
+            <span class="w-1.5 h-1.5 rounded-full bg-obsidian-positive animate-pulse"></span>
+          </div>
+          <div id="overviewPortfolioVal" class="mt-2 text-lg sm:text-xl font-bold font-mono tracking-tight text-obsidian-textPrimary">$48,281.42</div>
+          <div id="overviewPortfolioChg" class="mt-1 flex items-center space-x-1 text-[11px] font-mono text-obsidian-positive">
             <i class="ph ph-arrow-up-right text-xs"></i>
-            <span>+4.82%</span>
+            <span id="overviewPortfolioPct">+4.82%</span>
           </div>
         </div>
 
         <!-- Stat 2: Market Sentiment -->
         <div class="bg-obsidian-card border border-obsidian-border rounded-2xl p-3.5 hover:border-obsidian-cyan/30 transition-all flex flex-col justify-between">
           <div class="text-[10px] text-obsidian-textSecondary uppercase font-mono tracking-wider">Market Sentiment</div>
-          <div class="mt-2 text-lg sm:text-xl font-bold tracking-tight text-obsidian-textPrimary">Bullish</div>
+          <div id="overviewSentimentVal" class="mt-2 text-lg sm:text-xl font-bold tracking-tight text-obsidian-textPrimary">Bullish</div>
           <div class="mt-1 flex items-center space-x-1 text-[11px] font-mono text-obsidian-cyan">
-            <span>78 / 100</span>
+            <span id="overviewSentimentScore">78 / 100</span>
             <span class="text-obsidian-textSecondary text-[9px]">score</span>
           </div>
         </div>
@@ -79,9 +82,9 @@ export const OverviewPage = {
         <!-- Stat 3: Portfolio Risk -->
         <div class="bg-obsidian-card border border-obsidian-border rounded-2xl p-3.5 hover:border-obsidian-cyan/30 transition-all flex flex-col justify-between">
           <div class="text-[10px] text-obsidian-textSecondary uppercase font-mono tracking-wider">Portfolio Risk</div>
-          <div class="mt-2 text-lg sm:text-xl font-bold tracking-tight text-obsidian-textPrimary">Moderate</div>
+          <div id="overviewRiskVal" class="mt-2 text-lg sm:text-xl font-bold tracking-tight text-obsidian-textPrimary">Moderate</div>
           <div class="mt-1 flex items-center space-x-1 text-[11px] font-mono text-obsidian-warning">
-            <span>42 / 100</span>
+            <span id="overviewRiskScore">42 / 100</span>
             <span class="text-obsidian-textSecondary text-[9px]">risk</span>
           </div>
         </div>
@@ -227,5 +230,39 @@ export const OverviewPage = {
       const now = new Date();
       dateEl.innerText = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' • LIVE';
     }
+
+    // Fetch live portfolio valuation
+    fetch('/api/portfolio/live')
+      .then(r => r.ok ? r.json() : null)
+      .then(pf => {
+        if (!pf) return;
+        const valEl = document.getElementById('overviewPortfolioVal');
+        const pctEl = document.getElementById('overviewPortfolioPct');
+        if (valEl && pf.totalValue) {
+          valEl.innerText = '$' + pf.totalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        if (pctEl && pf.unrealizedPnLPercent) {
+          pctEl.innerText = pf.unrealizedPnLPercent;
+        }
+      })
+      .catch(() => {});
+
+    // Fetch live analytics insights
+    fetch('/api/analytics/insights')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data) return;
+        if (data.sentiment) {
+          const sentVal = document.getElementById('overviewSentimentVal');
+          const sentScore = document.getElementById('overviewSentimentScore');
+          if (sentVal) sentVal.innerText = data.sentiment.sentimentLabel || 'Bullish';
+          if (sentScore) sentScore.innerText = `${data.sentiment.overallScore} / 100`;
+        }
+        if (data.regime) {
+          const riskVal = document.getElementById('overviewRiskVal');
+          if (riskVal) riskVal.innerText = data.regime.regimeLabel || 'Moderate';
+        }
+      })
+      .catch(() => {});
   }
 };

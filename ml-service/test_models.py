@@ -8,7 +8,7 @@ sys.path.insert(0, '.')
 from nlp import intent_classifier, analyze_sentiment_batch
 from ml_analytics import compute_risk_metrics, detect_market_regime, detect_anomalies
 from prediction import generate_forecast
-from optimizer import optimize_portfolio, run_stress_test
+from optimizer import optimize_portfolio, run_stress_test_simulation
 
 class TestMLServiceModels(unittest.TestCase):
 
@@ -21,6 +21,10 @@ class TestMLServiceModels(unittest.TestCase):
             ("simulate a 15% market crash", "stress_test"),
             ("compare S&P 500 and NIFTY 50", "compare_assets"),
             ("what is the price of NVDA and BTC right now?", "live_quotes"),
+            ("what are my dividend yields", "dividend_analysis"),
+            ("check inflation cpi numbers", "macro_rates"),
+            ("analyze on-chain crypto metrics", "crypto_analytics"),
+            ("calculate option greeks for nvda", "options_intelligence"),
             ("hi", "greeting")
         ]
         for query, expected_intent in tests:
@@ -49,7 +53,7 @@ class TestMLServiceModels(unittest.TestCase):
             asset_prices.append(asset_prices[-1] * (1 + np.random.normal(0.001, 0.02)))
             bm_prices.append(bm_prices[-1] * (1 + np.random.normal(0.0005, 0.01)))
 
-        metrics = calculate_risk_metrics(asset_prices, bm_prices)
+        metrics = compute_risk_metrics(asset_prices, bm_prices)
         self.assertIn("annualizedVolatility", metrics)
         self.assertIn("sharpeRatio", metrics)
         self.assertIn("beta", metrics)
@@ -63,7 +67,7 @@ class TestMLServiceModels(unittest.TestCase):
     def test_04_market_regime(self):
         prices = [100.0 + i * 0.5 + np.sin(i / 5.0) * 3.0 for i in range(100)]
         regime = detect_market_regime(prices)
-        self.assertIn(regime["regime"], ["calm", "trending", "volatile"])
+        self.assertIn(regime["currentRegime"], ["calm", "trending", "volatile"])
         self.assertGreaterEqual(regime["confidence"], 0.5)
 
     def test_05_predictive_forecast_and_confidence_bands(self):
@@ -72,7 +76,7 @@ class TestMLServiceModels(unittest.TestCase):
         forecast = generate_forecast(prices, "NVDA", 14)
 
         self.assertEqual(forecast["symbol"], "NVDA")
-        self.assertEqual(forecast["horizonDays"], 14)
+        self.assertEqual(forecast["horizon"], 14)
         self.assertEqual(len(forecast["forecastPoints"]), 14)
         self.assertIn("targetPrice", forecast)
         self.assertIn("lower80", forecast["forecastPoints"][-1])
@@ -99,7 +103,7 @@ class TestMLServiceModels(unittest.TestCase):
         ]
         # Request max 30% Tech
         result = optimize_portfolio(holdings, max_tech_weight=0.30)
-        self.assertIn("allocations", result)
+        self.assertIn("allocationComparison", result)
         self.assertIn("trades", result)
         self.assertIn("metricsBefore", result)
         self.assertIn("metricsAfter", result)
@@ -107,7 +111,7 @@ class TestMLServiceModels(unittest.TestCase):
         # Verify Tech sector weight is significantly reduced towards or at 30%
         tech_after_str = result["constraintSummary"]["techExposureAfter"]
         tech_after_val = float(tech_after_str.replace("%", ""))
-        self.assertLessEqual(tech_after_val, 37.0) # SLSQP constraint satisfied within slack
+        self.assertLessEqual(tech_after_val, 35.0)
         self.assertGreater(len(result["trades"]), 0)
 
     def test_07_stress_test_simulation(self):
@@ -119,7 +123,7 @@ class TestMLServiceModels(unittest.TestCase):
             {"symbol": "USD", "sector": "Cash", "value": 3862.0}
         ]
         total_val = sum(h["value"] for h in holdings)
-        result = run_stress_test(total_val, holdings, shock_percent=15.0)
+        result = run_stress_test_simulation(total_val, holdings, market_shock_pct=15.0)
 
         self.assertEqual(result["initialValuation"], round(total_val, 2))
         self.assertLess(result["projectedValuation"], total_val)

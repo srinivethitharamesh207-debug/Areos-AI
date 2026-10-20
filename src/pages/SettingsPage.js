@@ -20,7 +20,11 @@ export const SettingsPage = {
   },
 
   render() {
-    const selectedModel = localStorage.getItem(STORAGE_MODEL_KEY) || 'gemini-2.0-flash';
+    let selectedModel = localStorage.getItem(STORAGE_MODEL_KEY);
+    if (!selectedModel || selectedModel.startsWith('gemini-2.') || selectedModel.startsWith('gemini-1.')) {
+      selectedModel = 'gemini-3.8-flash';
+      localStorage.setItem(STORAGE_MODEL_KEY, 'gemini-3.8-flash');
+    }
     const isDemoMode = localStorage.getItem(STORAGE_DEMO_KEY) === 'true';
     const isConfigured = this.healthData?.configured;
 
@@ -83,12 +87,11 @@ export const SettingsPage = {
           <div>
             <label class="block text-obsidian-textSecondary mb-1 font-mono text-[11px]">Model Selection</label>
             <select id="selectModelEngine" class="w-full h-11 bg-obsidian-bg border border-obsidian-border rounded-xl px-3 text-obsidian-textPrimary font-mono focus:border-obsidian-cyan focus:outline-none">
-              <option value="gemini-2.0-flash" ${selectedModel === 'gemini-2.0-flash' ? 'selected' : ''}>Gemini 2.0 Flash (Recommended, Ultra Low Latency)</option>
-              <option value="gemini-2.5-flash" ${selectedModel === 'gemini-2.5-flash' ? 'selected' : ''}>Gemini 2.5 Flash (Adaptive Quantitative Thinking)</option>
-              <option value="gemini-2.0-pro" ${selectedModel === 'gemini-2.0-pro' ? 'selected' : ''}>Gemini 2.0 Pro (Deep Venture & Macro Reasoning)</option>
+              <option value="gemini-3.8-flash" ${selectedModel === 'gemini-3.8-flash' ? 'selected' : ''}>Gemini 3.8 Flash (Recommended, Ultra Low Latency)</option>
+              <option value="gemini-3.8-pro" ${selectedModel === 'gemini-3.8-pro' ? 'selected' : ''}>Gemini 3.8 Pro (Deep Venture & Macro Reasoning)</option>
             </select>
             <p class="text-[10px] text-obsidian-textSecondary mt-1 font-mono">
-              Note: gemini-1.5-* models are retired. All calls route securely via backend proxy.
+              Active model: gemini-3.8-flash. Legacy 1.5/2.0 models are retired. All calls route securely via backend proxy.
             </p>
           </div>
 

@@ -36,10 +36,10 @@ export const AppHeader = {
           <span class="w-1.5 h-1.5 rounded-full bg-obsidian-positive animate-pulse" title="System Online"></span>
         </div>
 
-        <!-- Right: New Chat Button -->
-        <button id="btnHeaderNewChat" class="w-10 h-10 rounded-lg flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-textPrimary hover:bg-obsidian-card active:scale-95 transition-all" title="New Chat">
-          <i class="ph ph-note-pencil text-xl"></i>
-        </button>
+        <!-- Right: Home / Overview Button -->
+        <a href="/overview" data-link id="btnHeaderHome" class="w-10 h-10 rounded-lg flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-cyan hover:bg-obsidian-card active:scale-95 transition-all" title="Back to Home (Overview)">
+          <i class="ph ph-house text-xl"></i>
+        </a>
       </header>
       `;
     }
@@ -112,6 +112,14 @@ export const AppHeader = {
     if (btnOpenHistory) {
       btnOpenHistory.addEventListener('click', () => {
         window.HistoryDrawer?.open();
+      });
+    }
+
+    const btnHome = document.getElementById('btnHeaderHome');
+    if (btnHome) {
+      btnHome.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.router?.navigate('/overview');
       });
     }
 

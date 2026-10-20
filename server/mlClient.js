@@ -43,6 +43,10 @@ export async function classifyIntent(text) {
   if (t.includes('crash') || t.includes('stress') || t.includes('drop')) return { intent: 'stress_test', confidence: 0.9, top_intents: [] };
   if (t.includes('compare') || t.includes('vs')) return { intent: 'compare_assets', confidence: 0.9, top_intents: [] };
   if (t.includes('sentiment') || t.includes('news')) return { intent: 'sentiment_news', confidence: 0.9, top_intents: [] };
+  if (t.includes('dividend') || t.includes('payout') || t.includes('ex-dividend') || t.includes('drip')) return { intent: 'dividend_analysis', confidence: 0.9, top_intents: [] };
+  if (t.includes('fed') || t.includes('interest rate') || t.includes('inflation') || t.includes('cpi') || t.includes('fomc') || t.includes('treasury yield') || t.includes('macro')) return { intent: 'macro_rates', confidence: 0.9, top_intents: [] };
+  if (t.includes('on-chain') || t.includes('crypto fear') || t.includes('altcoin') || t.includes('gas fee') || t.includes('hash rate') || t.includes('defi') || t.includes('staking') || t.includes('halving') || t.includes('dominance')) return { intent: 'crypto_analytics', confidence: 0.9, top_intents: [] };
+  if (t.includes('option') || t.includes('greek') || t.includes('delta') || t.includes('gamma') || t.includes('theta') || t.includes('vega') || t.includes('implied volatility') || t.includes('put call') || t.includes('iv rank') || t.includes('straddle')) return { intent: 'options_intelligence', confidence: 0.9, top_intents: [] };
   if (t.includes('portfolio') || t.includes('holdings')) return { intent: 'portfolio_analysis', confidence: 0.85, top_intents: [] };
   if (t.includes('startup') || t.includes('venture')) return { intent: 'startup_scan', confidence: 0.85, top_intents: [] };
   return { intent: 'general_question', confidence: 0.6, top_intents: [] };

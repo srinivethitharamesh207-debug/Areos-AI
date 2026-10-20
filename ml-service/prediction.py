@@ -259,6 +259,6 @@ def generate_forecast(
         },
         "monteCarloSummary": mc["summary"],
         "modelVersion": "LSTM-Quant-v2.1",
-        "trainedAt": datetime.datetime.utcnow().isoformat() + "Z",
+        "trainedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "disclaimer": "Model estimates for educational use, not financial advice."
     }

@@ -21,6 +21,7 @@ export async function sendMessage({
   onChunk,
   onStatus,
   onFollowups,
+  onPipeline,
   signal
 }) {
   const response = await fetch('/api/chat', {
@@ -104,6 +105,10 @@ export async function sendMessage({
           } else if (currentEvent === 'followups') {
             if (Array.isArray(data.suggestions) && typeof onFollowups === 'function') {
               onFollowups(data.suggestions);
+            }
+          } else if (currentEvent === 'pipeline') {
+            if (typeof onPipeline === 'function') {
+              onPipeline(data);
             }
           } else if (currentEvent === 'done') {
             // Completed successfully

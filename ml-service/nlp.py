@@ -63,7 +63,8 @@ FIN_LEXICON_POSITIVE = {
     "growth": 0.6, "bullish": 0.8, "record": 0.65, "record-high": 0.9, "boost": 0.6,
     "profit": 0.65, "upgrade": 0.75, "outperform": 0.8, "expanding": 0.55, "high": 0.4,
     "opportunity": 0.5, "accelerate": 0.7, "easing": 0.55, "breakthrough": 0.85,
-    "partnership": 0.5, "dividend": 0.45, "optimism": 0.6, "strong": 0.6, "climb": 0.55
+    "partnership": 0.5, "dividend": 0.45, "optimism": 0.6, "strong": 0.6, "climb": 0.55,
+    "inflow": 0.65, "halving": 0.6, "staking": 0.5, "breakout": 0.7, "surplus": 0.6
 }
 
 FIN_LEXICON_NEGATIVE = {
@@ -71,7 +72,8 @@ FIN_LEXICON_NEGATIVE = {
     "loss": -0.7, "miss": -0.65, "bearish": -0.8, "downgrade": -0.75, "underperform": -0.75,
     "warning": -0.65, "decline": -0.55, "recession": -0.85, "inflation": -0.4,
     "selloff": -0.8, "lawsuit": -0.6, "delay": -0.5, "headwind": -0.6, "risk": -0.45,
-    "slowdown": -0.65, "weakness": -0.6, "debt": -0.45, "deficit": -0.5, "cut": -0.5
+    "slowdown": -0.65, "weakness": -0.6, "debt": -0.45, "deficit": -0.5, "cut": -0.5,
+    "outflow": -0.65, "hawkish": -0.55, "stagflation": -0.85, "liquidation": -0.75, "depeg": -0.9, "inversion": -0.65
 }
 
 def analyze_headline_sentiment(headline: str) -> Dict[str, Any]:

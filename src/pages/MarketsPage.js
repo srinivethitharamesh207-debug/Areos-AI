@@ -270,5 +270,59 @@ export const MarketsPage = {
         Toast.show(`Viewing quote & metrics for ${sym}`);
       });
     });
+
+    // Fetch live quotes for indices and top movers
+    fetch('/api/market/quotes?symbols=^GSPC,^NSEI,^IXIC,BTC-USD,NVDA,AAPL,MSFT,TSLA')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data || !data.quotes) return;
+        const q = data.quotes;
+
+        if (q['^GSPC']) {
+          marketSets.SP500.val = '$' + q['^GSPC'].price.toLocaleString();
+          marketSets.SP500.chg = q['^GSPC'].changeStr + ' today';
+          marketSets.SP500.low = '$' + q['^GSPC'].dayLow.toLocaleString();
+          marketSets.SP500.high = '$' + q['^GSPC'].dayHigh.toLocaleString();
+        }
+        if (q['^NSEI']) {
+          marketSets.NIFTY.val = q['^NSEI'].price.toLocaleString();
+          marketSets.NIFTY.chg = q['^NSEI'].changeStr + ' today';
+          marketSets.NIFTY.low = q['^NSEI'].dayLow.toLocaleString();
+          marketSets.NIFTY.high = q['^NSEI'].dayHigh.toLocaleString();
+        }
+        if (q['^IXIC']) {
+          marketSets.NASDAQ.val = '$' + q['^IXIC'].price.toLocaleString();
+          marketSets.NASDAQ.chg = q['^IXIC'].changeStr + ' today';
+          marketSets.NASDAQ.low = '$' + q['^IXIC'].dayLow.toLocaleString();
+          marketSets.NASDAQ.high = '$' + q['^IXIC'].dayHigh.toLocaleString();
+        }
+        if (q['BTC-USD']) {
+          marketSets.BTC.val = '$' + q['BTC-USD'].price.toLocaleString();
+          marketSets.BTC.chg = q['BTC-USD'].changeStr + ' today';
+          marketSets.BTC.low = '$' + q['BTC-USD'].dayLow.toLocaleString();
+          marketSets.BTC.high = '$' + q['BTC-USD'].dayHigh.toLocaleString();
+        }
+
+        // Refresh currently active index display with live numbers
+        setMarket(this.activeSymbol);
+
+        // Update top movers live prices in the DOM
+        ['NVDA', 'AAPL', 'MSFT', 'TSLA'].forEach(sym => {
+          if (q[sym]) {
+            const row = document.querySelector(`.market-mover-row[data-symbol="${sym}"]`);
+            if (row) {
+              const priceEl = row.querySelector('.font-bold');
+              const chgEl = row.querySelector('span:last-child');
+              if (priceEl) priceEl.innerText = '$' + q[sym].price.toLocaleString();
+              if (chgEl) {
+                chgEl.innerText = q[sym].changeStr;
+                const isPos = q[sym].changePercent >= 0;
+                chgEl.className = `px-2 py-1 rounded-lg text-[11px] font-mono font-semibold ${isPos ? 'bg-obsidian-positive/10 text-obsidian-positive border border-obsidian-positive/20' : 'bg-obsidian-negative/10 text-obsidian-negative border border-obsidian-negative/20'}`;
+              }
+            }
+          }
+        });
+      })
+      .catch(() => {});
   }
 };

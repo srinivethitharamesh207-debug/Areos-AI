@@ -21,7 +21,7 @@ export const PortfolioPage = {
           <h2 class="text-lg font-bold tracking-tight text-obsidian-textPrimary font-sans">
             Portfolio Intelligence
           </h2>
-          <p class="text-xs text-obsidian-textSecondary mt-0.5 font-sans">
+          <p id="portfolioValuationSub" class="text-xs text-obsidian-textSecondary mt-0.5 font-sans">
             Valuation: $48,281.42 • Sharpe 2.48
           </p>
         </div>
@@ -33,7 +33,10 @@ export const PortfolioPage = {
 
       <!-- Donut Allocation Card -->
       <div class="bg-obsidian-card border border-obsidian-border rounded-2xl p-4 space-y-3">
-        <div class="text-[10px] font-mono uppercase tracking-wider text-obsidian-textSecondary">Asset Class Distribution</div>
+        <div class="text-[10px] font-mono uppercase tracking-wider text-obsidian-textSecondary flex items-center justify-between">
+          <span>Asset Class Distribution</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-obsidian-positive animate-pulse"></span>
+        </div>
         
         <div class="flex items-center justify-around py-1">
           <div class="relative w-36 h-36 flex items-center justify-center flex-shrink-0">
@@ -46,7 +49,7 @@ export const PortfolioPage = {
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
               <span class="text-[9px] font-mono text-obsidian-textSecondary uppercase">TOTAL</span>
-              <span class="text-sm font-bold font-mono text-obsidian-textPrimary">$48.2k</span>
+              <span id="portfolioTotalDonut" class="text-sm font-bold font-mono text-obsidian-textPrimary">$48.2k</span>
             </div>
           </div>
 
@@ -90,7 +93,7 @@ export const PortfolioPage = {
           <span class="text-[10px] font-mono text-obsidian-textSecondary uppercase">Value & Change</span>
         </div>
 
-        <div class="space-y-2">
+        <div id="portfolioHoldingsContainer" class="space-y-2">
           ${holdings.map(h => `
             <div class="holding-row-item min-h-[54px] p-3 rounded-2xl bg-obsidian-card border border-obsidian-border hover:border-obsidian-cyan/40 hover:bg-obsidian-hover flex items-center justify-between active:scale-[0.98] transition-all cursor-pointer" data-symbol="${h.symbol}">
               <div class="flex items-center space-x-3 min-w-0">
@@ -122,15 +125,52 @@ export const PortfolioPage = {
     const btnRebalance = document.getElementById('btnRebalance');
     if (btnRebalance) {
       btnRebalance.addEventListener('click', () => {
-        Toast.show('Executing institutional risk-parity rebalance model...');
+        window.location.href = '/ai-intelligence';
       });
     }
 
-    document.querySelectorAll('.holding-row-item').forEach(row => {
-      row.addEventListener('click', () => {
-        const sym = row.getAttribute('data-symbol');
-        Toast.show(`Viewing position details for ${sym}`);
-      });
-    });
+    // Fetch live portfolio data from /api/portfolio/live
+    fetch('/api/portfolio/live')
+      .then(r => r.ok ? r.json() : null)
+      .then(pf => {
+        if (!pf || !pf.holdings) return;
+        const sub = document.getElementById('portfolioValuationSub');
+        const donut = document.getElementById('portfolioTotalDonut');
+        if (sub && pf.totalValue) {
+          sub.innerText = `Valuation: $${pf.totalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} • P&L: +$${pf.unrealizedPnL.toLocaleString('en-US', { minimumFractionDigits: 2 })} (${pf.unrealizedPnLPercent})`;
+        }
+        if (donut && pf.totalValue) {
+          donut.innerText = `$${(pf.totalValue / 1000).toFixed(1)}k`;
+        }
+
+        const container = document.getElementById('portfolioHoldingsContainer');
+        if (container && pf.holdings.length > 0) {
+          const rows = pf.holdings.map(h => {
+            const isPos = h.pnl >= 0;
+            return `
+            <div class="holding-row-item min-h-[54px] p-3 rounded-2xl bg-obsidian-card border border-obsidian-border hover:border-obsidian-cyan/40 hover:bg-obsidian-hover flex items-center justify-between active:scale-[0.98] transition-all cursor-pointer" data-symbol="${h.symbol}">
+              <div class="flex items-center space-x-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-obsidian-bg border border-obsidian-border flex items-center justify-center font-mono text-xs font-bold text-obsidian-cyan flex-shrink-0">
+                  ${h.symbol}
+                </div>
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-obsidian-textPrimary font-sans truncate">${h.name}</div>
+                  <div class="text-[10px] text-obsidian-textSecondary font-mono mt-0.5">${h.shares} Shares • Live: $${h.currentPrice.toLocaleString()}</div>
+                </div>
+              </div>
+
+              <div class="flex items-center space-x-2 flex-shrink-0 text-right">
+                <div class="font-mono text-xs font-bold text-obsidian-textPrimary">$${h.currentValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                <span class="px-2 py-1 rounded-lg text-[11px] font-mono font-semibold ${isPos ? 'bg-obsidian-positive/10 text-obsidian-positive border border-obsidian-positive/20' : 'bg-obsidian-negative/10 text-obsidian-negative border border-obsidian-negative/20'}">
+                  ${h.pnlStr}
+                </span>
+              </div>
+            </div>
+            `;
+          }).join('');
+          container.innerHTML = rows;
+        }
+      })
+      .catch(() => {});
   }
 };

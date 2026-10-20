@@ -4,9 +4,11 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "concurrently -k -p \"[{name}]\" -n \"SERVER,CLIENT\" -c \"magenta,cyan\" \"node server/index.js\" \"vite\"",
+    "dev": "concurrently -k -p \"[{name}]\" -n \"SERVER,ML,CLIENT\" -c \"magenta,yellow,cyan\" \"node server/index.js\" \"python ml-service/main.py\" \"vite\"",
     "dev:server": "node server/index.js",
+    "dev:ml": "python ml-service/main.py",
     "dev:client": "vite",
+    "test": "node --test scripts/unit_tests.js && python ml-service/test_models.py",
     "build": "vite build",
     "preview": "vite preview"
   },
