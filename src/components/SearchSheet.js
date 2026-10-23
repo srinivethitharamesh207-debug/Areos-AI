@@ -27,41 +27,43 @@ const SEARCHABLE_ITEMS = [
 export const SearchSheet = {
   render() {
     return `
-    <div id="searchSheet" class="fixed inset-0 bg-obsidian-bg z-50 hidden flex-col select-none overflow-hidden sm:max-w-[430px] sm:mx-auto sm:border-x sm:border-obsidian-border/50">
-      <!-- Search Top Bar -->
-      <div class="h-16 px-4 bg-obsidian-sidebar border-b border-obsidian-border flex items-center space-x-3 flex-shrink-0 pt-[env(safe-area-inset-top)]">
-        <button id="btnCloseSearchSheet" class="w-10 h-10 rounded-lg flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-textPrimary hover:bg-obsidian-card active:scale-95 transition-all" title="Back">
-          <i class="ph ph-caret-left text-2xl"></i>
-        </button>
-
-        <div class="flex-1 relative flex items-center">
-          <i class="ph ph-magnifying-glass text-lg text-obsidian-textSecondary absolute left-3 pointer-events-none"></i>
-          <input
-            type="text"
-            id="searchSheetInput"
-            placeholder="Search stocks, indices, startups..."
-            class="w-full h-11 bg-obsidian-card border border-obsidian-border rounded-xl pl-9 pr-9 text-xs text-obsidian-textPrimary placeholder-obsidian-textSecondary focus:border-obsidian-cyan focus:outline-none font-sans"
-            autocomplete="off"
-            autofocus
-          />
-          <button id="btnClearSearchInput" class="w-8 h-8 rounded-full hidden absolute right-1 flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-textPrimary">
-            <i class="ph ph-x text-sm"></i>
+    <div id="searchSheet" class="fixed inset-0 bg-black/75 backdrop-blur-md z-50 hidden flex-col select-none overflow-hidden items-center justify-start sm:justify-center p-0 sm:p-6 md:p-10">
+      <div class="w-full sm:max-w-2xl bg-obsidian-bg sm:rounded-2xl sm:border sm:border-obsidian-border sm:shadow-[0_0_60px_rgba(0,0,0,0.9)] flex flex-col h-full sm:h-[620px] max-h-full overflow-hidden">
+        <!-- Search Top Bar -->
+        <div class="h-16 px-4 bg-obsidian-sidebar border-b border-obsidian-border flex items-center space-x-3 flex-shrink-0 pt-[env(safe-area-inset-top)]">
+          <button id="btnCloseSearchSheet" class="w-10 h-10 rounded-lg flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-textPrimary hover:bg-obsidian-card active:scale-95 transition-all" title="Back">
+            <i class="ph ph-caret-left text-2xl"></i>
           </button>
+
+          <div class="flex-1 relative flex items-center">
+            <i class="ph ph-magnifying-glass text-lg text-obsidian-textSecondary absolute left-3 pointer-events-none"></i>
+            <input
+              type="text"
+              id="searchSheetInput"
+              placeholder="Search stocks, indices, startups, features (⌘K)..."
+              class="w-full h-11 bg-obsidian-card border border-obsidian-border rounded-xl pl-9 pr-9 text-xs text-obsidian-textPrimary placeholder-obsidian-textSecondary focus:border-obsidian-cyan focus:outline-none font-sans"
+              autocomplete="off"
+              autofocus
+            />
+            <button id="btnClearSearchInput" class="w-8 h-8 rounded-full hidden absolute right-1 flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-textPrimary">
+              <i class="ph ph-x text-sm"></i>
+            </button>
+          </div>
         </div>
-      </div>
 
-      <!-- Quick Category Chips -->
-      <div class="px-4 py-2.5 bg-obsidian-card/40 border-b border-obsidian-border/50 flex space-x-2 overflow-x-auto no-scrollbar flex-shrink-0 text-xs font-mono">
-        <button class="search-filter-chip px-3 py-1.5 rounded-full bg-obsidian-card border border-obsidian-cyan/40 text-obsidian-cyan font-semibold active:scale-95 transition-all whitespace-nowrap" data-filter="all">All</button>
-        <button class="search-filter-chip px-3 py-1.5 rounded-full bg-obsidian-card border border-obsidian-border text-obsidian-textSecondary hover:text-obsidian-textPrimary active:scale-95 transition-all whitespace-nowrap" data-filter="Stock">Stocks</button>
-        <button class="search-filter-chip px-3 py-1.5 rounded-full bg-obsidian-card border border-obsidian-border text-obsidian-textSecondary hover:text-obsidian-textPrimary active:scale-95 transition-all whitespace-nowrap" data-filter="Index">Indices</button>
-        <button class="search-filter-chip px-3 py-1.5 rounded-full bg-obsidian-card border border-obsidian-border text-obsidian-textSecondary hover:text-obsidian-textPrimary active:scale-95 transition-all whitespace-nowrap" data-filter="Startup">Startups</button>
-        <button class="search-filter-chip px-3 py-1.5 rounded-full bg-obsidian-card border border-obsidian-border text-obsidian-textSecondary hover:text-obsidian-textPrimary active:scale-95 transition-all whitespace-nowrap" data-filter="Feature">Features</button>
-      </div>
+        <!-- Quick Category Chips -->
+        <div class="px-4 py-2.5 bg-obsidian-card/40 border-b border-obsidian-border/50 flex space-x-2 overflow-x-auto no-scrollbar flex-shrink-0 text-xs font-mono">
+          <button class="search-filter-chip px-3 py-1.5 rounded-full bg-obsidian-card border border-obsidian-cyan/40 text-obsidian-cyan font-semibold active:scale-95 transition-all whitespace-nowrap" data-filter="all">All</button>
+          <button class="search-filter-chip px-3 py-1.5 rounded-full bg-obsidian-card border border-obsidian-border text-obsidian-textSecondary hover:text-obsidian-textPrimary active:scale-95 transition-all whitespace-nowrap" data-filter="Stock">Stocks</button>
+          <button class="search-filter-chip px-3 py-1.5 rounded-full bg-obsidian-card border border-obsidian-border text-obsidian-textSecondary hover:text-obsidian-textPrimary active:scale-95 transition-all whitespace-nowrap" data-filter="Index">Indices</button>
+          <button class="search-filter-chip px-3 py-1.5 rounded-full bg-obsidian-card border border-obsidian-border text-obsidian-textSecondary hover:text-obsidian-textPrimary active:scale-95 transition-all whitespace-nowrap" data-filter="Startup">Startups</button>
+          <button class="search-filter-chip px-3 py-1.5 rounded-full bg-obsidian-card border border-obsidian-border text-obsidian-textSecondary hover:text-obsidian-textPrimary active:scale-95 transition-all whitespace-nowrap" data-filter="Feature">Features</button>
+        </div>
 
-      <!-- Search Results Container -->
-      <div id="searchResultsList" class="flex-1 overflow-y-auto p-4 space-y-2">
-        <!-- Rendered dynamically -->
+        <!-- Search Results Container -->
+        <div id="searchResultsList" class="flex-1 overflow-y-auto p-4 space-y-2">
+          <!-- Rendered dynamically -->
+        </div>
       </div>
     </div>
     `;

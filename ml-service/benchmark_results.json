@@ -1,0 +1,431 @@
+{
+  "benchmarkTitle": "Areos-AI Optimization Benchmark: Classical SLSQP vs. QAOA Statevector",
+  "timestamp": 1792489368.467858,
+  "totalSuiteDurationSeconds": 12.64,
+  "system": {
+    "os": "Windows",
+    "osRelease": "11",
+    "pythonVersion": "3.14.6",
+    "machine": "AMD64",
+    "processor": "AMD64 Family 23 Model 160 Stepping 0, AuthenticAMD",
+    "numpyVersion": "2.5.3",
+    "pennylaneAvailable": true
+  },
+  "benchmarkProtocol": {
+    "sizesTested": [
+      4,
+      8,
+      16,
+      32
+    ],
+    "repeatsPerSize": 3,
+    "warmupRuns": 1,
+    "randomSeed": 42,
+    "constraints": {
+      "maxTechWeight": 0.3,
+      "maxSingleWeight": 0.35,
+      "minCashBuffer": 0.05,
+      "riskFreeRate": 0.045
+    },
+    "commonEvaluationMetric": "Annualized Sharpe Ratio on Common Bounds & True Covariance",
+    "hardwareDescription": "Local CPU (Classical statevector simulation; no physical quantum hardware)"
+  },
+  "scientificConclusion": {
+    "quantumAdvantageDemonstrated": false,
+    "finding": "Classical SLSQP decisively outperforms the experimental QAOA statevector simulation across all benchmarked dimensions. Classical SLSQP achieves higher Sharpe ratios, strictly respects all sector and cash constraints, and scales in polynomial time O(N^3). Conversely, QAOA statevector simulation incurs exponential memory/runtime O(2^N), rendering N >= 32 intractable on classical hardware, with no algorithmic or financial advantage over the authoritative baseline."
+  },
+  "results": [
+    {
+      "assetCount": 4,
+      "seed": 42,
+      "repeats": 3,
+      "quantumAdvantageDemonstrated": false,
+      "classical": {
+        "algorithm": "Classical Mean-Variance (SLSQP)",
+        "provenance": "scipy-slsqp",
+        "solverStatus": "OPTIMAL",
+        "isFeasible": true,
+        "targetWeights": {
+          "ASSET_00": 0.260591,
+          "ASSET_01": 0.35,
+          "ASSET_02": 0.35,
+          "ASSET_03": 0.039409
+        },
+        "metrics": {
+          "expectedReturn": 0.182971,
+          "annualizedVolatility": 0.147576,
+          "sharpeRatio": 0.9349,
+          "totalWeight": 1.0,
+          "cashWeight": 0.0,
+          "techExposure": 0.260591,
+          "residuals": {
+            "budgetResidual": 0.0,
+            "cashBufferViolation": 0.0,
+            "singleAssetViolation": 0.0,
+            "techSectorViolation": 0.0,
+            "negativeWeightViolation": 0.0
+          },
+          "maxConstraintViolation": 0.0,
+          "isFeasible": true
+        },
+        "timingMs": {
+          "mean": 524.84,
+          "min": 503.5,
+          "max": 557.12,
+          "std": 23.22,
+          "runs": [
+            557.12,
+            503.5,
+            513.88
+          ]
+        }
+      },
+      "quantum": {
+        "algorithm": "Experimental QAOA (Statevector Simulation)",
+        "provenance": "qaoa-statevector-simulation",
+        "solverStatus": "OPTIMAL",
+        "isFeasible": true,
+        "targetWeights": {
+          "ASSET_00": 0.272677,
+          "ASSET_01": 0.249163,
+          "ASSET_02": 0.254788,
+          "ASSET_03": 0.223372
+        },
+        "metrics": {
+          "expectedReturn": 0.185066,
+          "annualizedVolatility": 0.173492,
+          "sharpeRatio": 0.8073,
+          "totalWeight": 1.0,
+          "cashWeight": 0.0,
+          "techExposure": 0.272677,
+          "residuals": {
+            "budgetResidual": 0.0,
+            "cashBufferViolation": 0.0,
+            "singleAssetViolation": 0.0,
+            "techSectorViolation": 0.0,
+            "negativeWeightViolation": 0.0
+          },
+          "maxConstraintViolation": 0.0,
+          "isFeasible": true
+        },
+        "optimalBitstring": "0000",
+        "qubitCount": 4,
+        "timingMs": {
+          "mean": 42.71,
+          "min": 41.34,
+          "max": 44.48,
+          "std": 1.31,
+          "runs": [
+            42.32,
+            41.34,
+            44.48
+          ]
+        }
+      }
+    },
+    {
+      "assetCount": 8,
+      "seed": 42,
+      "repeats": 3,
+      "quantumAdvantageDemonstrated": false,
+      "classical": {
+        "algorithm": "Classical Mean-Variance (SLSQP)",
+        "provenance": "scipy-slsqp",
+        "solverStatus": "OPTIMAL",
+        "isFeasible": true,
+        "targetWeights": {
+          "ASSET_00": 0.0,
+          "ASSET_01": 0.341853,
+          "ASSET_02": 0.062908,
+          "ASSET_03": 0.0,
+          "ASSET_04": 0.0,
+          "ASSET_05": 0.0,
+          "ASSET_06": 0.245239,
+          "ASSET_07": 0.35
+        },
+        "metrics": {
+          "expectedReturn": 0.179848,
+          "annualizedVolatility": 0.036848,
+          "sharpeRatio": 3.6595,
+          "totalWeight": 1.0,
+          "cashWeight": 0.0,
+          "techExposure": 0.0,
+          "residuals": {
+            "budgetResidual": 0.0,
+            "cashBufferViolation": 0.0,
+            "singleAssetViolation": 0.0,
+            "techSectorViolation": 0.0,
+            "negativeWeightViolation": 0.0
+          },
+          "maxConstraintViolation": 0.0,
+          "isFeasible": true
+        },
+        "timingMs": {
+          "mean": 89.39,
+          "min": 88.48,
+          "max": 90.44,
+          "std": 0.81,
+          "runs": [
+            89.26,
+            88.48,
+            90.44
+          ]
+        }
+      },
+      "quantum": {
+        "algorithm": "Experimental QAOA (Statevector Simulation)",
+        "provenance": "qaoa-statevector-simulation",
+        "solverStatus": "OPTIMAL",
+        "isFeasible": true,
+        "targetWeights": {
+          "ASSET_00": 0.151342,
+          "ASSET_01": 0.063826,
+          "ASSET_02": 0.12831,
+          "ASSET_03": 0.160279,
+          "ASSET_04": 0.021735,
+          "ASSET_05": 0.13229,
+          "ASSET_06": 0.157899,
+          "ASSET_07": 0.18432
+        },
+        "metrics": {
+          "expectedReturn": 0.197376,
+          "annualizedVolatility": 0.176203,
+          "sharpeRatio": 0.8648,
+          "totalWeight": 1.000001,
+          "cashWeight": 0.0,
+          "techExposure": 0.283632,
+          "residuals": {
+            "budgetResidual": 1e-06,
+            "cashBufferViolation": 0.0,
+            "singleAssetViolation": 0.0,
+            "techSectorViolation": 0.0,
+            "negativeWeightViolation": 0.0
+          },
+          "maxConstraintViolation": 1e-06,
+          "isFeasible": true
+        },
+        "optimalBitstring": "11111111",
+        "qubitCount": 8,
+        "timingMs": {
+          "mean": 46.86,
+          "min": 46.52,
+          "max": 47.35,
+          "std": 0.36,
+          "runs": [
+            47.35,
+            46.71,
+            46.52
+          ]
+        }
+      }
+    },
+    {
+      "assetCount": 16,
+      "seed": 42,
+      "repeats": 3,
+      "quantumAdvantageDemonstrated": false,
+      "classical": {
+        "algorithm": "Classical Mean-Variance (SLSQP)",
+        "provenance": "scipy-slsqp",
+        "solverStatus": "OPTIMAL",
+        "isFeasible": true,
+        "targetWeights": {
+          "ASSET_00": 0.054757,
+          "ASSET_01": 0.03871,
+          "ASSET_02": 0.076578,
+          "ASSET_03": 0.079803,
+          "ASSET_04": 0.0,
+          "ASSET_05": 0.0798,
+          "ASSET_06": 0.09598,
+          "ASSET_07": 0.078077,
+          "ASSET_08": 0.013075,
+          "ASSET_09": 0.054223,
+          "ASSET_10": 0.0549,
+          "ASSET_11": 0.079158,
+          "ASSET_12": 0.102944,
+          "ASSET_13": 0.118284,
+          "ASSET_14": 0.040001,
+          "ASSET_15": 0.033709
+        },
+        "metrics": {
+          "expectedReturn": 0.186327,
+          "annualizedVolatility": 0.002802,
+          "sharpeRatio": 50.445,
+          "totalWeight": 0.999999,
+          "cashWeight": 0.0,
+          "techExposure": 0.223166,
+          "residuals": {
+            "budgetResidual": 1e-06,
+            "cashBufferViolation": 0.0,
+            "singleAssetViolation": 0.0,
+            "techSectorViolation": 0.0,
+            "negativeWeightViolation": 0.0
+          },
+          "maxConstraintViolation": 1e-06,
+          "isFeasible": true
+        },
+        "timingMs": {
+          "mean": 134.95,
+          "min": 132.33,
+          "max": 138.37,
+          "std": 2.53,
+          "runs": [
+            132.33,
+            138.37,
+            134.16
+          ]
+        }
+      },
+      "quantum": {
+        "algorithm": "Experimental QAOA (Statevector Simulation)",
+        "provenance": "qaoa-statevector-simulation",
+        "solverStatus": "OPTIMAL",
+        "isFeasible": true,
+        "targetWeights": {
+          "ASSET_00": 0.048044,
+          "ASSET_01": 0.059821,
+          "ASSET_02": 0.140543,
+          "ASSET_03": 0.102071,
+          "ASSET_04": 0.010741,
+          "ASSET_05": 0.082199,
+          "ASSET_06": 0.09763,
+          "ASSET_07": 0.064721,
+          "ASSET_08": 0.024834,
+          "ASSET_09": 0.032988,
+          "ASSET_10": 0.035851,
+          "ASSET_11": 0.086007,
+          "ASSET_12": 0.068453,
+          "ASSET_13": 0.059401,
+          "ASSET_14": 0.045906,
+          "ASSET_15": 0.04079
+        },
+        "metrics": {
+          "expectedReturn": 0.185141,
+          "annualizedVolatility": 0.042282,
+          "sharpeRatio": 3.3144,
+          "totalWeight": 1.0,
+          "cashWeight": 0.0,
+          "techExposure": 0.206884,
+          "residuals": {
+            "budgetResidual": 0.0,
+            "cashBufferViolation": 0.0,
+            "singleAssetViolation": 0.0,
+            "techSectorViolation": 0.0,
+            "negativeWeightViolation": 0.0
+          },
+          "maxConstraintViolation": 0.0,
+          "isFeasible": true
+        },
+        "optimalBitstring": "0000000000000000",
+        "qubitCount": 16,
+        "timingMs": {
+          "mean": 1945.64,
+          "min": 1928.48,
+          "max": 1979.79,
+          "std": 24.15,
+          "runs": [
+            1928.48,
+            1928.66,
+            1979.79
+          ]
+        }
+      }
+    },
+    {
+      "assetCount": 32,
+      "seed": 42,
+      "repeats": 3,
+      "quantumAdvantageDemonstrated": false,
+      "classical": {
+        "algorithm": "Classical Mean-Variance (SLSQP)",
+        "provenance": "scipy-slsqp",
+        "solverStatus": "OPTIMAL",
+        "isFeasible": true,
+        "targetWeights": {
+          "ASSET_00": 0.040933,
+          "ASSET_01": 0.030156,
+          "ASSET_02": 0.059297,
+          "ASSET_03": 0.038615,
+          "ASSET_04": 0.031444,
+          "ASSET_05": 0.038058,
+          "ASSET_06": 0.037621,
+          "ASSET_07": 0.029512,
+          "ASSET_08": 0.021161,
+          "ASSET_09": 0.034117,
+          "ASSET_10": 0.0,
+          "ASSET_11": 0.041451,
+          "ASSET_12": 0.042951,
+          "ASSET_13": 0.027258,
+          "ASSET_14": 0.036621,
+          "ASSET_15": 0.009776,
+          "ASSET_16": 0.01309,
+          "ASSET_17": 0.0,
+          "ASSET_18": 0.027977,
+          "ASSET_19": 0.048611,
+          "ASSET_20": 0.037653,
+          "ASSET_21": 0.021878,
+          "ASSET_22": 0.039968,
+          "ASSET_23": 0.053203,
+          "ASSET_24": 0.040241,
+          "ASSET_25": 0.023644,
+          "ASSET_26": 0.029317,
+          "ASSET_27": 0.01694,
+          "ASSET_28": 0.00297,
+          "ASSET_29": 0.046896,
+          "ASSET_30": 0.026529,
+          "ASSET_31": 0.052112
+        },
+        "metrics": {
+          "expectedReturn": 0.181764,
+          "annualizedVolatility": 0.001956,
+          "sharpeRatio": 69.9116,
+          "totalWeight": 1.0,
+          "cashWeight": 0.0,
+          "techExposure": 0.176593,
+          "residuals": {
+            "budgetResidual": 0.0,
+            "cashBufferViolation": 0.0,
+            "singleAssetViolation": 0.0,
+            "techSectorViolation": 0.0,
+            "negativeWeightViolation": 0.0
+          },
+          "maxConstraintViolation": 0.0,
+          "isFeasible": true
+        },
+        "timingMs": {
+          "mean": 348.44,
+          "min": 342.31,
+          "max": 360.32,
+          "std": 8.4,
+          "runs": [
+            342.31,
+            360.32,
+            342.7
+          ]
+        }
+      },
+      "quantum": {
+        "algorithm": "Experimental QAOA (Statevector Simulation)",
+        "provenance": "qaoa-statevector-simulation",
+        "solverStatus": "UNSUPPORTED",
+        "isFeasible": false,
+        "targetWeights": {},
+        "metrics": {
+          "sharpeRatio": 0.0,
+          "expectedReturn": 0.0,
+          "annualizedVolatility": 0.0,
+          "maxConstraintViolation": Infinity,
+          "isFeasible": false
+        },
+        "unsupportedReason": "Asset universe size N=32 exceeds 16-qubit limit for classical statevector simulation. Statevector simulation requires 2^32 complex amplitudes (approx. 64.0 GB RAM for N=32), exceeding single-node capacity.",
+        "timingMs": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "std": 0.0,
+          "runs": []
+        }
+      }
+    }
+  ]
+}

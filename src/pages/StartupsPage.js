@@ -48,31 +48,38 @@ export const StartupsPage = {
         />
       </div>
 
-      <!-- Startups as Row Items with Icon/Avatar, Name, Price and Colored Change/Score Chip -->
-      <div class="space-y-2" id="startupsRowList">
+      <!-- Startups Responsive Deal Cards Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5" id="startupsRowList">
         ${startupsList.map(s => `
-          <div class="startup-item-row min-h-[58px] p-3 rounded-2xl bg-obsidian-card border border-obsidian-border hover:border-obsidian-cyan/40 hover:bg-obsidian-hover flex items-center justify-between active:scale-[0.98] transition-all cursor-pointer" data-name="${s.name}" data-sector="${s.sector}">
-            <div class="flex items-center space-x-3 min-w-0">
-              <div class="w-10 h-10 rounded-xl bg-obsidian-bg border border-obsidian-border flex items-center justify-center font-mono text-xs font-bold text-obsidian-cyan flex-shrink-0">
-                ${s.symbol}
-              </div>
-              <div class="min-w-0">
-                <div class="flex items-center space-x-1.5">
-                  <span class="text-xs font-semibold text-obsidian-textPrimary font-sans truncate">${s.name}</span>
-                  <span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-obsidian-bg border border-obsidian-border text-obsidian-textSecondary">${s.stage}</span>
+          <div class="startup-item-row p-4 rounded-2xl bg-obsidian-card border border-obsidian-border hover:border-obsidian-cyan/40 hover:bg-obsidian-hover flex flex-col justify-between active:scale-[0.98] transition-all cursor-pointer shadow-lg space-y-3" data-name="${s.name}" data-sector="${s.sector}">
+            <div class="flex items-start justify-between">
+              <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-obsidian-bg border border-obsidian-border flex items-center justify-center font-mono text-xs font-bold text-obsidian-cyan flex-shrink-0">
+                  ${s.symbol}
                 </div>
-                <div class="text-[10px] text-obsidian-textSecondary font-mono mt-0.5 truncate">${s.sector} • TAM: ${s.tam}</div>
+                <div>
+                  <div class="flex items-center space-x-1.5">
+                    <span class="text-sm font-semibold text-obsidian-textPrimary font-sans">${s.name}</span>
+                    <span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-obsidian-bg border border-obsidian-border text-obsidian-textSecondary">${s.stage}</span>
+                  </div>
+                  <div class="text-[11px] text-obsidian-textSecondary font-sans mt-0.5">${s.sector}</div>
+                </div>
               </div>
-            </div>
 
-            <div class="flex items-center space-x-2 flex-shrink-0 text-right">
-              <div>
-                <div class="font-mono text-xs font-bold text-obsidian-brightCyan">${s.score}/100</div>
-                <div class="text-[8px] font-mono text-obsidian-textSecondary uppercase">AI Score</div>
-              </div>
-              <span class="px-2 py-1 rounded-lg text-[10px] font-mono font-semibold border ${s.riskColor}">
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-mono font-semibold border ${s.riskColor}">
                 ${s.risk}
               </span>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-obsidian-border/50 text-xs font-mono">
+              <div>
+                <span class="text-[10px] text-obsidian-textSecondary uppercase block">TAM</span>
+                <span class="font-bold text-obsidian-textPrimary">${s.tam}</span>
+              </div>
+              <div class="text-right">
+                <span class="text-[10px] text-obsidian-textSecondary uppercase block">AI Score</span>
+                <span class="font-bold text-obsidian-brightCyan text-sm">${s.score}/100</span>
+              </div>
             </div>
           </div>
         `).join('')}

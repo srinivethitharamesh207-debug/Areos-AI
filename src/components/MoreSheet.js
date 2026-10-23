@@ -3,14 +3,14 @@
 export const MoreSheet = {
   render() {
     return `
-    <div id="moreSheetBackdrop" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden transition-opacity duration-200 opacity-0 flex flex-col justify-end">
+    <div id="moreSheetBackdrop" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden transition-opacity duration-200 opacity-0 flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-6">
       <!-- Click-outside dismiss area -->
-      <div id="moreSheetDismiss" class="flex-1 w-full"></div>
+      <div id="moreSheetDismiss" class="absolute inset-0 w-full h-full"></div>
 
       <!-- Sheet Panel -->
-      <div id="moreSheetPanel" class="w-full sm:max-w-[430px] sm:mx-auto bg-obsidian-sidebar border-t border-obsidian-border rounded-t-2xl p-5 space-y-4 shadow-2xl transform translate-y-full transition-transform duration-200 ease-out pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <!-- Drag Handle Indicator -->
-        <div class="w-10 h-1 bg-obsidian-border rounded-full mx-auto -mt-1 mb-2"></div>
+      <div id="moreSheetPanel" class="w-full sm:max-w-lg relative bg-obsidian-sidebar border-t sm:border border-obsidian-border rounded-t-2xl sm:rounded-2xl p-5 space-y-4 shadow-2xl transform translate-y-full sm:translate-y-0 transition-transform duration-200 ease-out pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <!-- Drag Handle Indicator (mobile only) -->
+        <div class="sm:hidden w-10 h-1 bg-obsidian-border rounded-full mx-auto -mt-1 mb-2"></div>
 
         <!-- Sheet Header -->
         <div class="flex items-center justify-between border-b border-obsidian-border/60 pb-3">

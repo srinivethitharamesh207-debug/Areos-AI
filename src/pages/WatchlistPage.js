@@ -31,35 +31,38 @@ export const WatchlistPage = {
         </button>
       </div>
 
-      <!-- Watchlist as Row Items with Icon/Avatar, Name, Price and Colored Change Chip -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between px-1">
-          <span class="text-xs font-semibold text-obsidian-textPrimary font-sans">Tracked Assets</span>
-          <span class="text-[10px] font-mono text-obsidian-textSecondary uppercase">Price & Target</span>
-        </div>
-
-        <div class="space-y-2">
-          ${watchlistItems.map(item => `
-            <div class="watchlist-item-row min-h-[54px] p-3 rounded-2xl bg-obsidian-card border border-obsidian-border hover:border-obsidian-cyan/40 hover:bg-obsidian-hover flex items-center justify-between active:scale-[0.98] transition-all cursor-pointer" data-symbol="${item.symbol}">
+      <!-- Watchlist Cards Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        ${watchlistItems.map(item => `
+          <div class="watchlist-item-row p-4 rounded-2xl bg-obsidian-card border border-obsidian-border hover:border-obsidian-cyan/40 hover:bg-obsidian-hover flex flex-col justify-between active:scale-[0.98] transition-all cursor-pointer shadow-lg space-y-3" data-symbol="${item.symbol}">
+            <div class="flex items-center justify-between">
               <div class="flex items-center space-x-3 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-obsidian-bg border border-obsidian-border flex items-center justify-center font-mono text-xs font-bold text-obsidian-cyan flex-shrink-0">
                   ${item.symbol}
                 </div>
                 <div class="min-w-0">
-                  <div class="text-xs font-semibold text-obsidian-textPrimary font-sans truncate">${item.name}</div>
-                  <div class="text-[10px] text-obsidian-textSecondary font-mono mt-0.5 truncate">${item.sector} • Target: ${item.target}</div>
+                  <div class="text-sm font-semibold text-obsidian-textPrimary font-sans truncate">${item.name}</div>
+                  <div class="text-[11px] text-obsidian-textSecondary font-sans mt-0.5">${item.sector}</div>
                 </div>
               </div>
 
-              <div class="flex items-center space-x-2 flex-shrink-0 text-right">
-                <div class="font-mono text-xs font-bold text-obsidian-textPrimary">${item.price}</div>
-                <span class="px-2 py-1 rounded-lg text-[11px] font-mono font-semibold ${item.isPositive ? 'bg-obsidian-positive/10 text-obsidian-positive border border-obsidian-positive/20' : 'bg-obsidian-negative/10 text-obsidian-negative border border-obsidian-negative/20'}">
-                  ${item.change}
-                </span>
+              <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold ${item.isPositive ? 'bg-obsidian-positive/10 text-obsidian-positive border border-obsidian-positive/20' : 'bg-obsidian-negative/10 text-obsidian-negative border border-obsidian-negative/20'}">
+                ${item.change}
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-obsidian-border/50 text-xs font-mono">
+              <div>
+                <span class="text-[10px] text-obsidian-textSecondary uppercase block">Entry Target</span>
+                <span class="font-bold text-obsidian-cyan">${item.target}</span>
+              </div>
+              <div class="text-right">
+                <span class="text-[10px] text-obsidian-textSecondary uppercase block">Live Quote</span>
+                <span class="font-bold text-obsidian-textPrimary text-sm">${item.price}</span>
               </div>
             </div>
-          `).join('')}
-        </div>
+          </div>
+        `).join('')}
       </div>
 
     </div>

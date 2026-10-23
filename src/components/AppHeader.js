@@ -1,82 +1,153 @@
-// src/components/AppHeader.js – Compact Mobile-First App Header
+// src/components/AppHeader.js – Landscape-Ready Institutional App Header
 
 export const AppHeader = {
   currentPath: '/overview',
 
   titles: {
-    '/overview': 'Overview',
-    '/markets': 'Markets',
-    '/portfolio': 'Portfolio',
-    '/startups': 'Startups',
-    '/analytics': 'Analytics',
-    '/watchlist': 'Watchlist',
-    '/settings': 'Settings',
-    '/ai-intelligence': 'Areos AI'
+    '/overview': { title: 'Executive Overview', icon: 'ph-house' },
+    '/markets': { title: 'Global Market Telemetry', icon: 'ph-chart-line-up' },
+    '/portfolio': { title: 'Portfolio Intelligence Engine', icon: 'ph-chart-pie-slice' },
+    '/startups': { title: 'Venture & Startup Radar', icon: 'ph-rocket-launch' },
+    '/analytics': { title: 'Quantitative Risk Analytics', icon: 'ph-chart-bar' },
+    '/watchlist': { title: 'Asset Watchlist', icon: 'ph-bookmark-simple' },
+    '/settings': { title: 'System & Security Settings', icon: 'ph-gear-six' },
+    '/ai-intelligence': { title: 'Areos AI Copilot', icon: 'ph-sparkle' }
   },
 
   render(path = '/overview') {
     this.currentPath = path;
     const isAI = path === '/ai-intelligence';
-    const title = this.titles[path] || 'Areos AI';
+    const pageMeta = this.titles[path] || { title: 'Areos AI', icon: 'ph-sparkle' };
 
     if (isAI) {
       return `
-      <header id="appHeader" class="h-14 flex-shrink-0 bg-obsidian-sidebar/95 backdrop-blur-md border-b border-obsidian-border px-3 flex items-center justify-between z-30 select-none">
-        <!-- Left: History Drawer Button -->
-        <button id="btnOpenHistoryDrawer" class="w-10 h-10 rounded-lg flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-textPrimary hover:bg-obsidian-card active:scale-95 transition-all" title="Chat History">
-          <i class="ph ph-clock-counter-clockwise text-xl"></i>
-        </button>
-
-        <!-- Center: Areos AI with Green Online Dot -->
-        <div class="flex items-center space-x-2">
-          <div class="w-6 h-6 rounded-md bg-gradient-to-tr from-obsidian-cyan to-obsidian-aiPurple flex items-center justify-center shadow-[0_0_10px_rgba(167,139,250,0.3)]">
-            <i class="ph-fill ph-sparkle text-black text-xs"></i>
+      <header id="appHeader" class="h-14 sm:h-16 flex-shrink-0 bg-obsidian-sidebar/95 backdrop-blur-md border-b border-obsidian-border px-3 sm:px-6 flex items-center justify-between z-20 select-none">
+        <!-- Left: Drawer Button + Title -->
+        <div class="flex items-center space-x-3">
+          <button id="btnOpenHistoryDrawer" class="w-10 h-10 rounded-xl bg-obsidian-card border border-obsidian-border flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-textPrimary hover:border-obsidian-cyan/40 active:scale-95 transition-all" title="Chat History">
+            <i class="ph ph-clock-counter-clockwise text-lg text-obsidian-cyan"></i>
+          </button>
+          
+          <div class="flex items-center space-x-2.5">
+            <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-obsidian-cyan to-obsidian-aiPurple flex items-center justify-center shadow-[0_0_12px_rgba(167,139,250,0.35)]">
+              <i class="ph-fill ph-sparkle text-black text-xs"></i>
+            </div>
+            <div>
+              <div class="flex items-center space-x-1.5">
+                <span class="text-sm font-bold tracking-tight text-obsidian-textPrimary font-sans">Areos AI Copilot</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-obsidian-positive animate-pulse" title="System Online"></span>
+              </div>
+              <span class="text-[10px] text-obsidian-textSecondary font-mono hidden sm:inline">Gemini 3.8 Flash • Quant Engine</span>
+            </div>
           </div>
-          <span class="text-sm font-bold tracking-tight text-obsidian-textPrimary font-sans">Areos AI</span>
-          <span class="w-1.5 h-1.5 rounded-full bg-obsidian-positive animate-pulse" title="System Online"></span>
         </div>
 
-        <!-- Right: Home / Overview Button -->
-        <a href="/overview" data-link id="btnHeaderHome" class="w-10 h-10 rounded-lg flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-cyan hover:bg-obsidian-card active:scale-95 transition-all" title="Back to Home (Overview)">
-          <i class="ph ph-house text-xl"></i>
-        </a>
+        <!-- Center: Live Inference Mode Badge on Widescreen -->
+        <div class="hidden lg:flex items-center space-x-2 px-3 py-1 rounded-full bg-obsidian-card border border-obsidian-border text-xs font-mono text-obsidian-textSecondary">
+          <span class="text-obsidian-aiPurple font-semibold">LLM + SSE Stream</span>
+          <span>•</span>
+          <span class="text-obsidian-cyan">Multi-Asset Optimizer Active</span>
+        </div>
+
+        <!-- Right: New Chat & Return Home -->
+        <div class="flex items-center space-x-2">
+          <button id="btnHeaderNewChat" class="px-3 py-2 rounded-xl bg-obsidian-card border border-obsidian-aiPurple/40 text-obsidian-textPrimary hover:border-obsidian-cyan text-xs font-sans flex items-center space-x-1.5 active:scale-95 transition-all" title="New Conversation">
+            <i class="ph-bold ph-plus text-xs text-obsidian-aiPurple"></i>
+            <span class="hidden sm:inline font-semibold">New Chat</span>
+          </button>
+
+          <a href="/overview" data-link id="btnHeaderHome" class="w-10 h-10 rounded-xl bg-obsidian-card border border-obsidian-border flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-cyan active:scale-95 transition-all" title="Back to Overview">
+            <i class="ph ph-house text-lg"></i>
+          </a>
+        </div>
       </header>
       `;
     }
 
     return `
-    <header id="appHeader" class="h-14 flex-shrink-0 bg-obsidian-sidebar/95 backdrop-blur-md border-b border-obsidian-border px-3 sm:px-4 flex items-center justify-between z-30 select-none">
-      <!-- Left: Page Title & Logo -->
-      <div class="flex items-center space-x-2.5">
-        <div class="w-7 h-7 rounded-lg bg-obsidian-card border border-obsidian-border flex items-center justify-center shadow-inner">
-          <svg class="w-4 h-4 text-obsidian-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="12 2 2 7 12 12 22 7 12 2" />
-            <polyline points="2 17 12 22 22 17" />
-            <polyline points="2 12 12 17 22 12" />
-          </svg>
+    <header id="appHeader" class="h-14 sm:h-16 flex-shrink-0 bg-obsidian-sidebar/95 backdrop-blur-md border-b border-obsidian-border px-3 sm:px-6 flex items-center justify-between z-20 select-none">
+      
+      <!-- Left: Mobile Menu / Brand & Breadcrumb Title -->
+      <div class="flex items-center space-x-3">
+        <!-- Mobile Sidebar Toggle / Home link -->
+        <a href="/overview" data-link class="md:hidden w-8 h-8 rounded-lg bg-obsidian-card border border-obsidian-border flex items-center justify-center text-obsidian-cyan">
+          <i class="ph ph-polygon text-base"></i>
+        </a>
+
+        <!-- Breadcrumbs Title -->
+        <div>
+          <div class="flex items-center space-x-2">
+            <i class="ph ${pageMeta.icon} text-sm text-obsidian-cyan hidden sm:inline"></i>
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-obsidian-textPrimary font-sans" id="headerTitleText">
+              ${pageMeta.title}
+            </h1>
+          </div>
+          <p class="text-[10px] text-obsidian-textSecondary font-mono hidden md:block">
+            Terminal / <span class="text-obsidian-cyan">${path.replace('/', '')}</span> • High-Fidelity Market Stream
+          </p>
         </div>
-        <h1 class="text-sm font-bold tracking-tight text-obsidian-textPrimary font-sans" id="headerTitleText">
-          ${title}
-        </h1>
       </div>
 
-      <!-- Right: Search, Notification, Profile -->
-      <div class="flex items-center space-x-1 sm:space-x-1.5">
-        <!-- Search Button (Opens Full-Screen Search Sheet) -->
-        <button id="btnHeaderSearch" class="w-10 h-10 rounded-lg flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-textPrimary hover:bg-obsidian-card active:scale-95 transition-all" title="Search (⌘K)">
-          <i class="ph ph-magnifying-glass text-xl"></i>
-        </button>
-
-        <!-- Notification Bell with Dot -->
-        <button id="btnHeaderNotif" class="w-10 h-10 rounded-lg flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-textPrimary hover:bg-obsidian-card relative active:scale-95 transition-all" title="Notifications">
-          <i class="ph ph-bell text-xl"></i>
-          <span class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-obsidian-cyan ring-2 ring-obsidian-sidebar"></span>
-        </button>
-
-        <!-- Profile Avatar -->
-        <a href="/settings" data-link class="w-8 h-8 ml-1 rounded-full bg-obsidian-card border border-obsidian-border flex items-center justify-center font-mono text-xs font-bold text-obsidian-cyan hover:border-obsidian-cyan/50 active:scale-95 transition-all" title="Profile & Settings">
-          AW
+      <!-- Center: Real-Time Market Indices Ticker Banner (Visible on md & up) -->
+      <div class="hidden xl:flex items-center space-x-3 px-3 py-1.5 rounded-xl bg-obsidian-card/80 border border-obsidian-border/80 text-[11px] font-mono">
+        <!-- S&P 500 -->
+        <a href="/markets" data-link class="flex items-center space-x-1.5 hover:text-obsidian-cyan transition-colors">
+          <span class="text-obsidian-textSecondary font-semibold">S&P 500</span>
+          <span class="text-obsidian-textPrimary font-bold">5,842.10</span>
+          <span class="text-obsidian-positive text-[10px]">+1.24%</span>
         </a>
+        <span class="text-obsidian-border">•</span>
+        <!-- NASDAQ -->
+        <a href="/markets" data-link class="flex items-center space-x-1.5 hover:text-obsidian-cyan transition-colors">
+          <span class="text-obsidian-textSecondary font-semibold">NASDAQ</span>
+          <span class="text-obsidian-textPrimary font-bold">18,340.65</span>
+          <span class="text-obsidian-positive text-[10px]">+1.92%</span>
+        </a>
+        <span class="text-obsidian-border">•</span>
+        <!-- NIFTY 50 -->
+        <a href="/markets" data-link class="flex items-center space-x-1.5 hover:text-obsidian-cyan transition-colors">
+          <span class="text-obsidian-textSecondary font-semibold">NIFTY 50</span>
+          <span class="text-obsidian-textPrimary font-bold">25,182.40</span>
+          <span class="text-obsidian-positive text-[10px]">+0.86%</span>
+        </a>
+        <span class="text-obsidian-border">•</span>
+        <!-- BTC -->
+        <a href="/markets" data-link class="flex items-center space-x-1.5 hover:text-obsidian-cyan transition-colors">
+          <span class="text-obsidian-textSecondary font-semibold">BTC</span>
+          <span class="text-obsidian-textPrimary font-bold">$68,412</span>
+          <span class="text-obsidian-positive text-[10px]">+3.45%</span>
+        </a>
+      </div>
+
+      <!-- Right: Action Bar (Search, Ask AI, Notifications, Profile) -->
+      <div class="flex items-center space-x-2 sm:space-x-2.5">
+        
+        <!-- Global Search Command Trigger -->
+        <button id="btnHeaderSearch" class="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl bg-obsidian-card border border-obsidian-border hover:border-obsidian-cyan/40 text-obsidian-textSecondary hover:text-obsidian-textPrimary flex items-center space-x-2 active:scale-95 transition-all" title="Search Everything (⌘K)">
+          <i class="ph ph-magnifying-glass text-base text-obsidian-cyan"></i>
+          <span class="text-xs font-sans hidden sm:inline text-obsidian-textSecondary">Search</span>
+          <kbd class="hidden md:inline text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-bg text-obsidian-textSecondary border border-obsidian-border">⌘K</kbd>
+        </button>
+
+        <!-- Direct Ask AI Button -->
+        <a href="/ai-intelligence" data-link class="h-9 sm:h-10 px-3 rounded-xl bg-gradient-to-r from-obsidian-cyan/20 to-obsidian-aiPurple/20 border border-obsidian-aiPurple/40 text-obsidian-textPrimary hover:border-obsidian-cyan flex items-center space-x-2 shadow-[0_0_10px_rgba(167,139,250,0.2)] active:scale-95 transition-all text-xs font-sans">
+          <i class="ph-fill ph-sparkle text-obsidian-aiPurple text-sm"></i>
+          <span class="font-semibold hidden lg:inline">Ask AI</span>
+        </a>
+
+        <!-- Notification Bell -->
+        <button id="btnHeaderNotif" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-obsidian-card border border-obsidian-border flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-textPrimary hover:bg-obsidian-hover relative active:scale-95 transition-all" title="Notifications">
+          <i class="ph ph-bell text-lg"></i>
+          <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-obsidian-cyan ring-2 ring-obsidian-sidebar animate-pulse"></span>
+        </button>
+
+        <!-- User Profile Avatar (Mobile visible, links to settings) -->
+        <a href="/settings" data-link class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-obsidian-cyan to-obsidian-aiPurple p-[1px] flex items-center justify-center font-mono text-xs font-bold text-black hover:scale-105 active:scale-95 transition-transform" title="Profile Settings">
+          <div class="w-full h-full bg-obsidian-card rounded-[11px] flex items-center justify-center text-obsidian-cyan font-bold text-xs">
+            AW
+          </div>
+        </a>
+
       </div>
     </header>
     `;
@@ -96,6 +167,7 @@ export const AppHeader = {
     const btnNotif = document.getElementById('btnHeaderNotif');
     const btnOpenHistory = document.getElementById('btnOpenHistoryDrawer');
     const btnNewChat = document.getElementById('btnHeaderNewChat');
+    const btnHome = document.getElementById('btnHeaderHome');
 
     if (btnSearch) {
       btnSearch.addEventListener('click', () => {
@@ -105,7 +177,7 @@ export const AppHeader = {
 
     if (btnNotif) {
       btnNotif.addEventListener('click', () => {
-        window.Toast?.show('3 Market alerts: NVDA +4.8%, Fed CPI cooling, 12 Startup deals screened.');
+        window.Toast?.show('3 Market alerts: NVDA +4.82%, Fed Rate Probabilities 92%, 12 Venture Deals Screened.');
       });
     }
 
@@ -115,7 +187,6 @@ export const AppHeader = {
       });
     }
 
-    const btnHome = document.getElementById('btnHeaderHome');
     if (btnHome) {
       btnHome.addEventListener('click', (e) => {
         e.preventDefault();

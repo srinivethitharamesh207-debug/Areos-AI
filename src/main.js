@@ -8,6 +8,7 @@ import '@phosphor-icons/web/bold';
 import { router } from './router/index.js';
 import { AppHeader } from './components/AppHeader.js';
 import { BottomTabBar } from './components/BottomTabBar.js';
+import { DesktopSidebar } from './components/DesktopSidebar.js';
 import { MoreSheet } from './components/MoreSheet.js';
 import { SearchSheet } from './components/SearchSheet.js';
 import { Toast } from './components/Toast.js';
@@ -27,6 +28,7 @@ import { NotFoundPage } from './pages/NotFoundPage.js';
 window.Toast = Toast;
 window.AppHeader = AppHeader;
 window.BottomTabBar = BottomTabBar;
+window.DesktopSidebar = DesktopSidebar;
 window.MoreSheet = MoreSheet;
 window.SearchSheet = SearchSheet;
 window.router = router;
@@ -50,7 +52,8 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // 1. Mount Persistent Mobile App Shell
+  // 1. Mount Persistent App Shell (Desktop Sidebar + Header + Mobile Tab Bar)
+  const desktopSidebarContainer = document.getElementById('desktopSidebarContainer');
   const appHeaderContainer = document.getElementById('appHeaderContainer');
   const bottomTabBarContainer = document.getElementById('bottomTabBarContainer');
   const moreSheetContainer = document.getElementById('moreSheetContainer');
@@ -58,6 +61,11 @@ window.addEventListener('DOMContentLoaded', () => {
   const toastContainer = document.getElementById('toastContainer');
 
   const initialPath = window.location.pathname || '/overview';
+
+  if (desktopSidebarContainer) {
+    desktopSidebarContainer.innerHTML = DesktopSidebar.render(initialPath);
+    DesktopSidebar.attachListeners();
+  }
 
   if (appHeaderContainer) {
     appHeaderContainer.innerHTML = AppHeader.render(initialPath);
@@ -96,6 +104,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // 3. Initialize Router with Callback for Active State Updates
   router.init('pageContent', (activePath) => {
+    DesktopSidebar.update(activePath);
     AppHeader.update(activePath);
     BottomTabBar.update(activePath);
   });

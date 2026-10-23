@@ -203,7 +203,7 @@ export const AIIntelligencePage = {
         <div id="viewChatSection" class="${this.currentTab === 'chat' ? 'flex' : 'hidden'} flex-col flex-1 h-full min-h-0">
           
           <!-- Scrollable Messages Container -->
-          <div id="aiScrollArea" class="flex-1 overflow-y-auto px-3 sm:px-4 py-4 space-y-3 min-h-0 scroll-smooth">
+          <div id="aiScrollArea" class="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-3 min-h-0 scroll-smooth max-w-5xl mx-auto w-full">
             <!-- Messages rendered dynamically -->
           </div>
 
@@ -216,75 +216,76 @@ export const AIIntelligencePage = {
           </div>
 
           <!-- Bottom Chat Input Dock -->
-          <div id="aiInputDock" class="flex-shrink-0 px-3 pb-3 pt-2 bg-gradient-to-t from-obsidian-bg via-obsidian-bg/95 to-transparent z-10 transition-transform duration-200">
-            
-            <!-- Attached Files Preview Chips Container -->
-            <div id="attachedFilesContainer" class="hidden flex flex-wrap gap-1.5 mb-2 px-1">
-              <!-- Dynamically populated -->
-            </div>
+          <div id="aiInputDock" class="flex-shrink-0 px-3 sm:px-6 pb-3 pt-2 bg-gradient-to-t from-obsidian-bg via-obsidian-bg/95 to-transparent z-10 transition-transform duration-200">
+            <div class="max-w-5xl mx-auto w-full">
+              <!-- Attached Files Preview Chips Container -->
+              <div id="attachedFilesContainer" class="hidden flex flex-wrap gap-1.5 mb-2 px-1">
+                <!-- Dynamically populated -->
+              </div>
 
-            <!-- Floating Card Input with Subtle Glow Border -->
-            <div class="relative bg-obsidian-card border border-obsidian-border rounded-2xl p-2.5 shadow-[0_4px_25px_rgba(0,0,0,0.5)] focus-within:border-obsidian-cyan/60 focus-within:shadow-[0_0_20px_rgba(34,211,238,0.15)] transition-all">
-              
-              <!-- Auto-expanding Textarea -->
-              <textarea
-                id="aiPromptInput"
-                rows="1"
-                placeholder="Ask about markets, portfolio risk, or startup screening..."
-                class="w-full bg-transparent text-xs sm:text-sm text-obsidian-textPrimary placeholder-obsidian-textSecondary focus:outline-none resize-none font-sans leading-relaxed max-h-36"
-              ></textarea>
+              <!-- Floating Card Input with Subtle Glow Border -->
+              <div class="relative bg-obsidian-card border border-obsidian-border rounded-2xl p-2.5 shadow-[0_4px_25px_rgba(0,0,0,0.5)] focus-within:border-obsidian-cyan/60 focus-within:shadow-[0_0_20px_rgba(34,211,238,0.15)] transition-all">
+                
+                <!-- Auto-expanding Textarea -->
+                <textarea
+                  id="aiPromptInput"
+                  rows="1"
+                  placeholder="Ask about markets, portfolio risk, or startup screening..."
+                  class="w-full bg-transparent text-xs sm:text-sm text-obsidian-textPrimary placeholder-obsidian-textSecondary focus:outline-none resize-none font-sans leading-relaxed max-h-36"
+                ></textarea>
 
-              <!-- Controls Bottom Row inside same card -->
-              <div class="flex items-center justify-between mt-2 pt-1">
-                <!-- Left: Plus Attachment Button -->
-                <div class="relative">
-                  <button id="btnAttachMenu" type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-textPrimary hover:bg-obsidian-bg active:scale-95 transition-all" title="Attach file or context">
-                    <i class="ph ph-plus text-lg"></i>
-                  </button>
-
-                  <!-- Hidden Real File Input -->
-                  <input type="file" id="aiFileInput" accept="image/*,application/pdf" multiple class="hidden" />
-
-                  <!-- Attach Popup Sheet -->
-                  <div id="attachPopup" class="hidden absolute bottom-10 left-0 bg-obsidian-sidebar border border-obsidian-border rounded-xl p-2 shadow-2xl space-y-1 w-48 text-xs font-sans z-30">
-                    <button class="attach-opt-btn w-full px-2.5 py-1.5 rounded-lg hover:bg-obsidian-card text-left flex items-center space-x-2 text-obsidian-textPrimary" data-type="upload">
-                      <i class="ph ph-file-text text-obsidian-cyan text-base"></i>
-                      <span>Upload Image / PDF</span>
+                <!-- Controls Bottom Row inside same card -->
+                <div class="flex items-center justify-between mt-2 pt-1">
+                  <!-- Left: Plus Attachment Button -->
+                  <div class="relative">
+                    <button id="btnAttachMenu" type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-obsidian-textSecondary hover:text-obsidian-textPrimary hover:bg-obsidian-bg active:scale-95 transition-all" title="Attach file or context">
+                      <i class="ph ph-plus text-lg"></i>
                     </button>
-                    <button class="attach-opt-btn w-full px-2.5 py-1.5 rounded-lg hover:bg-obsidian-card text-left flex items-center space-x-2 text-obsidian-textPrimary" data-type="context-portfolio">
-                      <i class="ph ph-chart-pie-slice text-obsidian-aiPurple text-base"></i>
-                      <span>Attach Portfolio State</span>
-                    </button>
-                    <button class="attach-opt-btn w-full px-2.5 py-1.5 rounded-lg hover:bg-obsidian-card text-left flex items-center space-x-2 text-obsidian-textPrimary" data-type="context-markets">
-                      <i class="ph ph-chart-line-up text-obsidian-cyan text-base"></i>
-                      <span>Attach Market Ticker</span>
+
+                    <!-- Hidden Real File Input -->
+                    <input type="file" id="aiFileInput" accept="image/*,application/pdf" multiple class="hidden" />
+
+                    <!-- Attach Popup Sheet -->
+                    <div id="attachPopup" class="hidden absolute bottom-10 left-0 bg-obsidian-sidebar border border-obsidian-border rounded-xl p-2 shadow-2xl space-y-1 w-48 text-xs font-sans z-30">
+                      <button class="attach-opt-btn w-full px-2.5 py-1.5 rounded-lg hover:bg-obsidian-card text-left flex items-center space-x-2 text-obsidian-textPrimary" data-type="upload">
+                        <i class="ph ph-file-text text-obsidian-cyan text-base"></i>
+                        <span>Upload Image / PDF</span>
+                      </button>
+                      <button class="attach-opt-btn w-full px-2.5 py-1.5 rounded-lg hover:bg-obsidian-card text-left flex items-center space-x-2 text-obsidian-textPrimary" data-type="context-portfolio">
+                        <i class="ph ph-chart-pie-slice text-obsidian-aiPurple text-base"></i>
+                        <span>Attach Portfolio State</span>
+                      </button>
+                      <button class="attach-opt-btn w-full px-2.5 py-1.5 rounded-lg hover:bg-obsidian-card text-left flex items-center space-x-2 text-obsidian-textPrimary" data-type="context-markets">
+                        <i class="ph ph-chart-line-up text-obsidian-cyan text-base"></i>
+                        <span>Attach Market Ticker</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Right: Action Button (Microphone -> ArrowUp -> Stop) -->
+                  <div class="flex items-center space-x-2">
+                    <button
+                      id="btnChatAction"
+                      type="button"
+                      class="w-8 h-8 rounded-full flex items-center justify-center transition-all active:scale-95 text-obsidian-textSecondary hover:text-obsidian-cyan"
+                      title="Voice input"
+                    >
+                      <i id="chatActionIcon" class="ph ph-microphone text-lg"></i>
                     </button>
                   </div>
                 </div>
-
-                <!-- Right: Action Button (Microphone -> ArrowUp -> Stop) -->
-                <div class="flex items-center space-x-2">
-                  <button
-                    id="btnChatAction"
-                    type="button"
-                    class="w-8 h-8 rounded-full flex items-center justify-center transition-all active:scale-95 text-obsidian-textSecondary hover:text-obsidian-cyan"
-                    title="Voice input"
-                  >
-                    <i id="chatActionIcon" class="ph ph-microphone text-lg"></i>
-                  </button>
-                </div>
               </div>
-            </div>
 
-            <!-- Disclaimer Under Input -->
-            <div class="text-center text-[10px] text-obsidian-textSecondary/70 mt-1.5 select-none font-sans">
-              Areos AI is a conversational market intelligence co-pilot. Not licensed financial advice.
+              <!-- Disclaimer Under Input -->
+              <div class="text-center text-[10px] text-obsidian-textSecondary/70 mt-1.5 select-none font-sans">
+                Areos AI is a conversational market intelligence co-pilot. Not licensed financial advice.
+              </div>
             </div>
           </div>
         </div>
 
         <!-- 2. INSIGHTS VERTICAL LIST VIEW -->
-        <div id="viewInsightsSection" class="${this.currentTab === 'insights' ? 'flex' : 'hidden'} flex-col flex-1 h-full min-h-0 overflow-y-auto p-4 space-y-4">
+        <div id="viewInsightsSection" class="${this.currentTab === 'insights' ? 'flex' : 'hidden'} flex-col flex-1 h-full min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4 max-w-5xl mx-auto w-full">
           
           <!-- Live Freshness Header -->
           <div class="flex items-center justify-between pb-1 border-b border-obsidian-border/50">

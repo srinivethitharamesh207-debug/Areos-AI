@@ -1,328 +1,117 @@
-// server/marketData.js - Real-Time Market Data Provider with Caching and Fallbacks
-import YahooFinance from 'yahoo-finance2';
-const yahooFinance = new YahooFinance({ suppressNotices: ['yahooSurvey', 'ripHistorical'] });
+// server/marketData.js - Provider-Independent Market Data Engine with Adapter Architecture & Fallback Provenance
+import {
+  CompositeMarketDataAdapter,
+  YahooFinanceAdapter,
+  DeterministicFixtureAdapter,
+  normalizeSymbol,
+  TICKER_MAP
+} from './adapters/marketDataAdapter.js';
 
-// In-memory cache with TTL
-const cache = new Map();
-const TTL = {
-  QUOTES: 45 * 1000,      // 45 seconds for quotes
-  HISTORY: 15 * 60 * 1000, // 15 minutes for history
-  NEWS: 10 * 60 * 1000,    // 10 minutes for news
-  STATUS: 60 * 1000       // 1 minute for market status
-};
+export { normalizeSymbol, TICKER_MAP };
 
-// Clean ticker mapping
-export const TICKER_MAP = {
-  'sp500': '^GSPC',
-  's&p 500': '^GSPC',
-  's&p500': '^GSPC',
-  '^gspc': '^GSPC',
-  'nifty': '^NSEI',
-  'nifty 50': '^NSEI',
-  'nifty50': '^NSEI',
-  '^nsei': '^NSEI',
-  'nasdaq': '^IXIC',
-  '^ixic': '^IXIC',
-  'btc': 'BTC-USD',
-  'bitcoin': 'BTC-USD',
-  'btc-usd': 'BTC-USD',
-  'eth': 'ETH-USD',
-  'ethereum': 'ETH-USD',
-  'sol': 'SOL-USD',
-  'solana': 'SOL-USD',
-  'apple': 'AAPL',
-  'nvidia': 'NVDA',
-  'microsoft': 'MSFT',
-  'amazon': 'AMZN',
-  'tesla': 'TSLA',
-  'vanguard': 'VOO'
-};
-
-export function normalizeSymbol(sym) {
-  if (!sym) return 'NVDA';
-  const clean = sym.trim().toUpperCase().replace(/^\$/, '');
-  const lower = sym.trim().toLowerCase().replace(/^\$/, '');
-  return TICKER_MAP[lower] || clean;
-}
-
-// Request de-duplication map for ongoing fetches
-const pendingFetches = new Map();
-
-function getCached(key, ttl) {
-  const item = cache.get(key);
-  if (!item) return null;
-  const isExpired = Date.now() - item.timestamp > ttl;
-  return { data: item.data, stale: isExpired, asOf: new Date(item.timestamp).toISOString() };
-}
-
-function setCache(key, data) {
-  cache.set(key, { data, timestamp: Date.now() });
-}
+// Initialize composite adapter (Yahoo Finance primary + Deterministic fixture fallback)
+export const defaultAdapter = new CompositeMarketDataAdapter(
+  new YahooFinanceAdapter(),
+  new DeterministicFixtureAdapter()
+);
 
 /**
  * Fetch real-time quotes for one or multiple symbols
  */
 export async function getQuotes(symbols = ['NVDA', 'AAPL', 'VOO', 'BTC-USD', '^GSPC', '^NSEI']) {
-  const symArray = Array.isArray(symbols) ? symbols.map(normalizeSymbol) : [normalizeSymbol(symbols)];
-  const cacheKey = `quotes:${symArray.sort().join(',')}`;
-  
-  const cached = getCached(cacheKey, TTL.QUOTES);
-  if (cached && !cached.stale) {
-    return { ...cached.data, source: 'cache', stale: false, asOf: cached.asOf };
-  }
-
-  // De-duplicate in-flight promises
-  if (pendingFetches.has(cacheKey)) {
-    return pendingFetches.get(cacheKey);
-  }
-
-  const fetchPromise = (async () => {
-    try {
-      const results = {};
-      
-      // Fetch concurrently via yahooFinance.quoteCombine or quote
-      const fetchList = symArray.map(async (symbol) => {
-        try {
-          const q = await yahooFinance.quote(symbol);
-          if (q) {
-            const price = q.regularMarketPrice ?? q.currentPrice ?? q.postMarketPrice ?? 0;
-            const prevClose = q.regularMarketPreviousClose ?? price;
-            const change = q.regularMarketChange ?? (price - prevClose);
-            const changePercent = q.regularMarketChangePercent ?? (prevClose ? (change / prevClose) * 100 : 0);
-
-            results[symbol] = {
-              symbol,
-              name: q.shortName || q.longName || symbol,
-              price: Number(price.toFixed(2)),
-              change: Number(change.toFixed(2)),
-              changePercent: Number(changePercent.toFixed(2)),
-              changeStr: `${changePercent >= 0 ? '+' : ''}${changePercent.toFixed(2)}%`,
-              dayHigh: q.regularMarketDayHigh ? Number(q.regularMarketDayHigh.toFixed(2)) : price,
-              dayLow: q.regularMarketDayLow ? Number(q.regularMarketDayLow.toFixed(2)) : price,
-              volume: q.regularMarketVolume || 0,
-              currency: q.currency || 'USD',
-              marketCap: q.marketCap || null,
-              fiftyTwoWeekHigh: q.fiftyTwoWeekHigh || null,
-              fiftyTwoWeekLow: q.fiftyTwoWeekLow || null,
-              asOf: new Date().toISOString(),
-              source: 'yahoo-finance',
-              stale: false
-            };
-          }
-        } catch (itemErr) {
-          console.warn(`[getQuotes] Failed to fetch quote for ${symbol}:`, itemErr.message);
-          // Check if stale item is in individual cache
-          const indCache = getCached(`quote:${symbol}`, TTL.QUOTES);
-          if (indCache) {
-            results[symbol] = { ...indCache.data, stale: true, asOf: indCache.asOf };
-          }
-        }
-      });
-
-      await Promise.all(fetchList);
-
-      const payload = {
-        quotes: results,
-        asOf: new Date().toISOString(),
-        source: 'yahoo-finance',
-        stale: Object.values(results).some(r => r.stale)
-      };
-
-      setCache(cacheKey, payload);
-      return payload;
-    } catch (err) {
-      console.error('[getQuotes] Batch quote fetch failed:', err.message);
-      if (cached) {
-        return { ...cached.data, stale: true, source: 'cache-fallback', asOf: cached.asOf };
-      }
-      throw new Error(`Real-time quotes unavailable: ${err.message}`);
-    } finally {
-      pendingFetches.delete(cacheKey);
-    }
-  })();
-
-  pendingFetches.set(cacheKey, fetchPromise);
-  return fetchPromise;
+  return await defaultAdapter.getQuotes(symbols);
 }
 
 /**
  * Fetch historical candles for an asset
- * @param {string} symbol
- * @param {number} days
- * @param {string} interval - '1d' | '1wk' | '1h'
  */
-export async function getHistory(symbol = 'NVDA', days = 365, interval = '1d') {
-  const norm = normalizeSymbol(symbol);
-  const cacheKey = `history:${norm}:${days}:${interval}`;
-
-  const cached = getCached(cacheKey, TTL.HISTORY);
-  if (cached && !cached.stale) {
-    return { ...cached.data, source: 'cache', stale: false, asOf: cached.asOf };
-  }
-
-  try {
-    const period2 = new Date();
-    const period1 = new Date();
-    period1.setDate(period2.getDate() - days);
-
-    const queryOptions = {
-      period1,
-      period2,
-      interval
-    };
-
-    const chartRes = await yahooFinance.chart(norm, queryOptions);
-    const rawQuotes = chartRes?.quotes || [];
-
-    if (!rawQuotes || rawQuotes.length === 0) {
-      throw new Error(`No historical data returned for ${norm}`);
-    }
-
-    const candles = rawQuotes.map(bar => ({
-      date: bar.date instanceof Date ? bar.date.toISOString().split('T')[0] : String(bar.date || '').split('T')[0],
-      open: Number(bar.open?.toFixed(2) || 0),
-      high: Number(bar.high?.toFixed(2) || 0),
-      low: Number(bar.low?.toFixed(2) || 0),
-      close: Number(bar.close?.toFixed(2) || 0),
-      volume: bar.volume || 0
-    })).filter(c => c.close > 0);
-
-    const payload = {
-      symbol: norm,
-      interval,
-      days,
-      candleCount: candles.length,
-      candles,
-      asOf: new Date().toISOString(),
-      source: 'yahoo-finance',
-      stale: false
-    };
-
-    setCache(cacheKey, payload);
-    return payload;
-  } catch (err) {
-    console.error(`[getHistory] Error fetching history for ${norm}:`, err.message);
-    if (cached) {
-      return { ...cached.data, stale: true, source: 'cache-fallback', asOf: cached.asOf };
-    }
-    throw new Error(`Historical data for ${norm} unavailable: ${err.message}`);
-  }
+export async function getHistory(symbol = 'NVDA', days = 120, interval = '1d') {
+  return await defaultAdapter.getHistory(symbol, days, interval);
 }
 
 /**
- * Fetch live financial news headlines for a symbol or the general market
+ * Fetch financial news headlines
  */
 export async function getNews(symbol = 'market') {
-  const norm = symbol.toLowerCase() === 'market' ? 'market' : normalizeSymbol(symbol);
-  const cacheKey = `news:${norm}`;
-
-  const cached = getCached(cacheKey, TTL.NEWS);
-  if (cached && !cached.stale) {
-    return { ...cached.data, source: 'cache', stale: false, asOf: cached.asOf };
-  }
-
-  try {
-    const finnhubKey = process.env.FINNHUB_API_KEY;
-    let articles = [];
-
-    // Try Finnhub if key is present
-    if (finnhubKey && finnhubKey !== 'your_finnhub_key_here') {
-      try {
-        const today = new Date().toISOString().split('T')[0];
-        const lastWeek = new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0];
-        const finnhubUrl = norm === 'market'
-          ? `https://finnhub.io/api/v1/news?category=general&token=${finnhubKey}`
-          : `https://finnhub.io/api/v1/company-news?symbol=${norm}&from=${lastWeek}&to=${today}&token=${finnhubKey}`;
-
-        const res = await fetch(finnhubUrl);
-        if (res.ok) {
-          const list = await res.json();
-          articles = (list || []).slice(0, 10).map(item => ({
-            headline: item.headline,
-            summary: item.summary,
-            url: item.url,
-            source: item.source,
-            datetime: item.datetime ? new Date(item.datetime * 1000).toISOString() : new Date().toISOString()
-          }));
-        }
-      } catch (fhErr) {
-        console.warn('[getNews] Finnhub error, falling back to Yahoo search news:', fhErr.message);
-      }
-    }
-
-    // Fallback: Yahoo Finance search / news
-    if (articles.length === 0) {
-      const query = norm === 'market' ? 'stock market macro' : norm;
-      const searchRes = await yahooFinance.search(query, { newsCount: 8 });
-      if (searchRes && searchRes.news) {
-        articles = searchRes.news.map(n => ({
-          headline: n.title,
-          summary: n.publisher ? `Reported by ${n.publisher}` : '',
-          url: n.link,
-          source: n.publisher || 'Yahoo Finance',
-          datetime: n.providerPublishTime ? new Date(n.providerPublishTime).toISOString() : new Date().toISOString()
-        }));
-      }
-    }
-
-    const payload = {
-      symbol: norm,
-      articles,
-      count: articles.length,
-      asOf: new Date().toISOString(),
-      source: articles.length > 0 ? (finnhubKey ? 'finnhub/yahoo' : 'yahoo-finance') : 'live-news',
-      stale: false
-    };
-
-    setCache(cacheKey, payload);
-    return payload;
-  } catch (err) {
-    console.error(`[getNews] Error fetching news for ${norm}:`, err.message);
-    if (cached) {
-      return { ...cached.data, stale: true, source: 'cache-fallback', asOf: cached.asOf };
-    }
-    return { symbol: norm, articles: [], count: 0, asOf: new Date().toISOString(), stale: true, error: err.message };
-  }
+  return await defaultAdapter.getNews(symbol);
 }
 
 /**
- * Check if major exchanges (NYSE, NSE) are currently open
+ * Check if major exchanges are open
  */
 export function getMarketStatus() {
-  const now = new Date();
-  const utcDay = now.getUTCDay();
-  const utcHours = now.getUTCHours();
-  const utcMins = now.getUTCMinutes();
-  const utcTimeMin = utcHours * 60 + utcMins;
+  return defaultAdapter.getMarketStatus();
+}
 
-  // NYSE: 9:30 AM - 4:00 PM EST (13:30 - 20:00 UTC) Mon-Fri
-  const isWeekday = utcDay >= 1 && utcDay <= 5;
-  const nyseOpen = isWeekday && utcTimeMin >= (13 * 60 + 30) && utcTimeMin < (20 * 60);
+/**
+ * Fetches historical price series for multiple assets and aligns them strictly on common trading dates.
+ * Eliminates look-ahead bias and date mismatches.
+ */
+export async function getMultiAssetHistory(symbols = ['NVDA', 'AAPL', 'VOO', 'BTC-USD'], days = 120, interval = '1d') {
+  const normSymbols = Array.from(new Set(symbols.map(normalizeSymbol).filter(s => s !== 'USD')));
+  const historyResults = {};
+  const warnings = [];
 
-  // NSE (India): 9:15 AM - 3:30 PM IST (03:45 - 10:00 UTC) Mon-Fri
-  const nseOpen = isWeekday && utcTimeMin >= (3 * 60 + 45) && utcTimeMin < (10 * 60);
+  await Promise.all(
+    normSymbols.map(async (sym) => {
+      try {
+        const hist = await defaultAdapter.getHistory(sym, days, interval);
+        historyResults[sym] = hist.candles || [];
+        if (hist.warnings && hist.warnings.length > 0) {
+          warnings.push(...hist.warnings);
+        }
+      } catch (err) {
+        warnings.push(`Could not retrieve history for ${sym}: ${err.message}`);
+        historyResults[sym] = [];
+      }
+    })
+  );
 
-  // Crypto: 24/7/365
+  // Find date intersection across all available symbols with data
+  const validSymbols = normSymbols.filter(s => historyResults[s] && historyResults[s].length >= 5);
+  if (validSymbols.length === 0) {
+    return {
+      alignedDates: [],
+      series: {},
+      validSymbols: [],
+      observationCount: 0,
+      warnings: ['No valid historical candle series available for portfolio assets.']
+    };
+  }
+
+  // Map each symbol to a Map of date -> close price
+  const dateMaps = {};
+  validSymbols.forEach(s => {
+    dateMaps[s] = new Map();
+    historyResults[s].forEach(c => {
+      dateMaps[s].set(c.date, c.close);
+    });
+  });
+
+  // Start with the dates of the first valid asset, find intersection across all
+  const firstDates = historyResults[validSymbols[0]].map(c => c.date);
+  const commonDates = firstDates.filter(d => validSymbols.every(s => dateMaps[s].has(d))).sort();
+
+  const alignedSeries = {};
+  validSymbols.forEach(s => {
+    const prices = commonDates.map(d => dateMaps[s].get(d));
+    alignedSeries[s] = {
+      symbol: s,
+      prices,
+      closes: prices
+    };
+  });
+
   return {
-    nyse: {
-      name: 'New York Stock Exchange',
-      isOpen: nyseOpen,
-      session: nyseOpen ? 'Regular Trading' : 'Closed',
-      hours: '09:30 - 16:00 EST'
-    },
-    nse: {
-      name: 'National Stock Exchange of India',
-      isOpen: nseOpen,
-      session: nseOpen ? 'Regular Trading' : 'Closed',
-      hours: '09:15 - 15:30 IST'
-    },
-    crypto: {
-      name: 'Global Crypto Markets',
-      isOpen: true,
-      session: 'Active (24/7)',
-      hours: 'Continuous'
-    },
-    asOf: now.toISOString()
+    dates: commonDates,
+    alignedDates: commonDates,
+    series: alignedSeries,
+    validSymbols,
+    observationCount: commonDates.length,
+    coverageRatio: normSymbols.length > 0 ? Number((validSymbols.length / normSymbols.length).toFixed(4)) : 1.0,
+    source: defaultAdapter.name || 'market-data-adapter',
+    asOf: new Date().toISOString(),
+    warnings
   };
 }
 
@@ -339,7 +128,7 @@ export async function getLivePortfolioState() {
   const cashReserves = 3862.00;
 
   const quoteSymbols = defaultHoldings.map(h => h.symbol);
-  const { quotes, stale, asOf } = await getQuotes(quoteSymbols);
+  const { quotes, stale, asOf, source } = await defaultAdapter.getQuotes(quoteSymbols);
 
   let totalEquityValue = 0;
   let totalCostBasis = 0;
@@ -366,7 +155,7 @@ export async function getLivePortfolioState() {
       pnl: Number(pnl.toFixed(2)),
       pnlPercent: Number(pnlPercent.toFixed(2)),
       changeToday: q.changeStr || '0.00%',
-      weight: 0 // Will compute below
+      weight: '0%' // Will compute below
     };
   });
 
@@ -390,7 +179,7 @@ export async function getLivePortfolioState() {
     cashReserves,
     holdings: evaluatedHoldings,
     asOf,
-    source: 'live-quotes',
-    stale
+    source: source || 'live-quotes',
+    stale: Boolean(stale)
   };
 }

@@ -16,7 +16,7 @@ export const BottomTabBar = {
     const isMore = ['/startups', '/analytics', '/watchlist', '/settings'].includes(activePath);
 
     return `
-    <nav id="bottomTabBar" class="${hiddenClass} fixed bottom-0 left-0 right-0 sm:absolute sm:max-w-[430px] sm:mx-auto h-16 bg-obsidian-sidebar/95 backdrop-blur-xl border-t border-obsidian-border z-40 items-center justify-around px-1 select-none pb-[max(0.25rem,env(safe-area-inset-bottom))]">
+    <nav id="bottomTabBar" class="${hiddenClass} md:hidden fixed bottom-0 left-0 right-0 w-full h-16 bg-obsidian-sidebar/95 backdrop-blur-xl border-t border-obsidian-border z-40 items-center justify-around px-1 select-none pb-[max(0.25rem,env(safe-area-inset-bottom))]">
       <!-- 1. Home Tab -->
       <a href="/overview" data-link data-path="/overview" class="tab-btn flex flex-col items-center justify-center flex-1 h-full py-1 text-center group active:scale-95 transition-all">
         <i class="${isHome ? 'ph-fill ph-house text-obsidian-cyan' : 'ph ph-house text-obsidian-textSecondary group-hover:text-obsidian-textPrimary'} text-2xl transition-colors"></i>

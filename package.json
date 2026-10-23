@@ -10,6 +10,8 @@
     "dev:client": "vite",
     "test": "node --test scripts/unit_tests.js && python ml-service/test_models.py",
     "build": "vite build",
+    "start": "node server/index.js",
+    "start:full": "concurrently -k -p \"[{name}]\" -n \"SERVER,ML\" -c \"magenta,yellow\" \"node server/index.js\" \"python ml-service/main.py\"",
     "preview": "vite preview"
   },
   "devDependencies": {

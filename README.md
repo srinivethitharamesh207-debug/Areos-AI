@@ -27,4 +27,14 @@ View your app in AI Studio: https://ai.studio/apps/4a202536-510e-4605-9ff7-59521
    ```bash
    npm run dev
    ```
- 
+
+## Cloud Deployment & Hosting
+
+Areos AI is containerized and cloud-ready for instant deployment on major platforms:
+
+- **Render**: Supports 1-click Blueprint deployment via [`render.yaml`](render.yaml)
+- **Railway**: Automatic container builds via [`railway.json`](railway.json)
+- **Google Cloud Run**: Serverless container deployment via [`cloudbuild.yaml`](cloudbuild.yaml) or `gcloud run deploy`
+- **Docker**: Unified multi-stage container via [`Dockerfile`](Dockerfile) & [`docker-compose.yml`](docker-compose.yml)
+
+For full step-by-step instructions, see the [Deployment Guide](docs/DEPLOYMENT_GUIDE.md).

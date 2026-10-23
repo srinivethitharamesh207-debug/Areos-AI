@@ -99,11 +99,13 @@ export const TOOL_DECLARATIONS = [
   },
   {
     name: 'optimize_portfolio',
-    description: 'Run Mean-Variance SLSQP Portfolio Optimization to maximize Sharpe ratio under sector constraints (e.g. Technology <= 30%) and generate exact rebalance buy/sell trades.',
+    description: 'Run hardened Mean-Variance SLSQP Portfolio Optimization to maximize Sharpe ratio under sector caps, asset weight bounds, and minimum cash reserve constraints, generating proposed trade deltas for review.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        max_tech_weight: { type: 'NUMBER', description: 'Maximum tech sector allocation (e.g. 0.30 for 30%).' }
+        max_tech_weight: { type: 'NUMBER', description: 'Maximum tech sector allocation (default 0.30).' },
+        max_single_weight: { type: 'NUMBER', description: 'Maximum single asset weight (default 0.40).' },
+        min_cash_buffer: { type: 'NUMBER', description: 'Minimum cash reserve ratio (default 0.05).' }
       }
     }
   },
@@ -273,17 +275,92 @@ export async function executeTool(name, args = {}) {
 
       case 'compute_risk_metrics': {
         const pf = await marketData.getLivePortfolioState();
-        const hist = await marketData.getHistory('NVDA', 120, '1d');
         const bmHist = await marketData.getHistory('^GSPC', 120, '1d');
-        const pfPrices = (hist.candles || []).map(c => c.close);
         const bmPrices = (bmHist.candles || []).map(c => c.close);
 
-        const metrics = await mlClient.computeRiskMetrics(pfPrices, bmPrices);
+        const targetSym = args.symbol ? args.symbol.trim() : 'portfolio';
+
+        // Single-asset risk analysis if explicitly requested for a specific ticker
+        if (targetSym.toLowerCase() !== 'portfolio') {
+          const singleHist = await marketData.getHistory(targetSym, 120, '1d');
+          const singlePrices = (singleHist.candles || []).map(c => c.close);
+          if (singlePrices.length < 20) {
+            return {
+              error: `Insufficient historical observations for ${targetSym} (minimum 20 required, got ${singlePrices.length})`,
+              symbol: targetSym,
+              observationCount: singlePrices.length,
+              status: 'error'
+            };
+          }
+          const metrics = await mlClient.computeRiskMetrics(singlePrices, bmPrices);
+          return {
+            symbol: targetSym,
+            ...metrics,
+            asOf: singleHist.asOf,
+            source: singleHist.source,
+            status: 'computed'
+          };
+        }
+
+        // Multi-asset actual portfolio risk computation
+        const tradableHoldings = (pf.holdings || []).filter(h => h.symbol && h.symbol !== 'USD');
+        const symbols = tradableHoldings.map(h => h.symbol);
+
+        if (symbols.length === 0) {
+          return {
+            error: 'No tradable equity or crypto holdings found in portfolio',
+            portfolioValuation: pf.totalValue,
+            status: 'error'
+          };
+        }
+
+        const multiHist = await marketData.getMultiAssetHistory(symbols, 120, '1d');
+        const totalVal = pf.totalValue || 1;
+        const assets = [];
+        let coveredValue = 0;
+        const missingOrInsufficient = [];
+
+        for (const h of tradableHoldings) {
+          const series = multiHist.series[h.symbol];
+          if (series && series.prices && series.prices.length >= 20) {
+            assets.push({
+              symbol: h.symbol,
+              weight: (h.value || 0) / totalVal,
+              prices: series.prices,
+              dates: multiHist.dates
+            });
+            coveredValue += (h.value || 0);
+          } else {
+            missingOrInsufficient.push(h.symbol);
+          }
+        }
+
+        if (assets.length === 0) {
+          return {
+            error: 'Insufficient historical data across all portfolio holdings to calculate joint risk metrics',
+            holdings: symbols,
+            missingOrInsufficient,
+            status: 'error'
+          };
+        }
+
+        // Normalize weights of covered holdings to sum to 1.0 for risk engine
+        const sumW = assets.reduce((s, a) => s + a.weight, 0);
+        if (sumW > 0) {
+          assets.forEach(a => a.weight = Number((a.weight / sumW).toFixed(6)));
+          const currentSum = assets.reduce((s, a) => s + a.weight, 0);
+          assets[0].weight = Number((assets[0].weight + (1.0 - currentSum)).toFixed(6));
+        }
+
+        const metrics = await mlClient.computeMultiAssetRisk(assets, bmPrices, 0.045, 0.95);
         return {
           ...metrics,
           portfolioValuation: pf.totalValue,
-          asOf: pf.asOf,
-          source: 'ml-analytics-live'
+          holdingsAnalyzed: assets.map(a => ({ symbol: a.symbol, weight: (a.weight * 100).toFixed(1) + '%' })),
+          coverageRatio: Number((coveredValue / totalVal).toFixed(4)),
+          missingOrInsufficient,
+          asOf: multiHist.asOf || pf.asOf,
+          source: multiHist.source || 'market-data-adapter'
         };
       }
 
@@ -334,8 +411,14 @@ export async function executeTool(name, args = {}) {
 
       case 'optimize_portfolio': {
         const maxTech = typeof args.max_tech_weight === 'number' ? args.max_tech_weight : 0.30;
+        const maxSingle = typeof args.max_single_weight === 'number' ? args.max_single_weight : 0.40;
+        const minCash = typeof args.min_cash_buffer === 'number' ? args.min_cash_buffer : 0.05;
         const pf = await marketData.getLivePortfolioState();
-        return await mlClient.optimizePortfolio(pf.holdings, maxTech);
+        return await mlClient.optimizePortfolio(pf.holdings, {
+          maxTechWeight: maxTech,
+          maxSingleWeight: maxSingle,
+          minCashBuffer: minCash
+        });
       }
 
       case 'run_stress_test': {

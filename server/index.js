@@ -1,6 +1,9 @@
 // server/index.js - Secure Orchestration Proxy for Areos AI Multi-Layer Analytics Agent
 import express from 'express';
 import dotenv from 'dotenv';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
 import { SYSTEM_INSTRUCTION } from './systemPrompt.js';
 import { TOOL_DECLARATIONS, executeTool } from './tools.js';
 import { extractEntities } from './nlp/regex.js';
@@ -10,6 +13,10 @@ import { getLocalDataset, listLocalDatasets } from './data/localDatasets.js';
 import * as cubeService from './cubeService.js';
 
 dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const distPath = path.resolve(__dirname, '../dist');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -68,19 +75,258 @@ app.get('/api/portfolio/live', async (req, res) => {
 app.get('/api/analytics/insights', async (req, res) => {
   try {
     const pf = await marketData.getLivePortfolioState();
-    const hist = await marketData.getHistory('NVDA', 90, '1d');
+    const tradableHoldings = (pf.holdings || []).filter(h => h.symbol && h.symbol !== 'USD');
+    const symbols = tradableHoldings.map(h => h.symbol);
+    const multiHist = await marketData.getMultiAssetHistory(symbols, 90, '1d');
     const bmHist = await marketData.getHistory('^GSPC', 90, '1d');
-    const regime = await mlClient.detectMarketRegime((bmHist.candles || []).map(c => c.close));
+    const bmPrices = (bmHist.candles || []).map(c => c.close);
+    const regime = await mlClient.detectMarketRegime(bmPrices);
     const news = await marketData.getNews('market');
     const sentiment = await mlClient.analyzeNewsSentiment((news.articles || []).map(a => a.headline));
+
+    // Multi-asset risk calculation
+    const totalVal = pf.totalValue || 1;
+    const assets = [];
+    for (const h of tradableHoldings) {
+      const series = multiHist.series[h.symbol];
+      if (series && series.prices && series.prices.length >= 20) {
+        assets.push({
+          symbol: h.symbol,
+          weight: (h.value || 0) / totalVal,
+          prices: series.prices,
+          dates: multiHist.dates
+        });
+      }
+    }
+
+    let risk = null;
+    if (assets.length > 0) {
+      const sumW = assets.reduce((s, a) => s + a.weight, 0);
+      if (sumW > 0) {
+        assets.forEach(a => a.weight = Number((a.weight / sumW).toFixed(6)));
+        const currentSum = assets.reduce((s, a) => s + a.weight, 0);
+        assets[0].weight = Number((assets[0].weight + (1.0 - currentSum)).toFixed(6));
+      }
+      risk = await mlClient.computeMultiAssetRisk(assets, bmPrices, 0.045, 0.95);
+    }
 
     res.json({
       portfolio: pf,
       regime,
       sentiment,
+      risk,
       asOf: new Date().toISOString(),
-      source: 'live-analytics-pipeline'
+      source: multiHist.source || 'live-analytics-pipeline'
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Dedicated Multi-Asset Portfolio Risk Endpoint
+app.get('/api/analytics/portfolio-risk', async (req, res) => {
+  try {
+    const pf = await marketData.getLivePortfolioState();
+    const tradableHoldings = (pf.holdings || []).filter(h => h.symbol && h.symbol !== 'USD');
+    const symbols = tradableHoldings.map(h => h.symbol);
+
+    if (symbols.length === 0) {
+      return res.status(400).json({ error: 'No tradable holdings found in portfolio' });
+    }
+
+    const multiHist = await marketData.getMultiAssetHistory(symbols, 120, '1d');
+    const bmHist = await marketData.getHistory('^GSPC', 120, '1d');
+    const bmPrices = (bmHist.candles || []).map(c => c.close);
+
+    const totalVal = pf.totalValue || 1;
+    const assets = [];
+    let coveredValue = 0;
+    const missingOrInsufficient = [];
+
+    for (const h of tradableHoldings) {
+      const series = multiHist.series[h.symbol];
+      if (series && series.prices && series.prices.length >= 20) {
+        assets.push({
+          symbol: h.symbol,
+          weight: (h.value || 0) / totalVal,
+          prices: series.prices,
+          dates: multiHist.dates
+        });
+        coveredValue += (h.value || 0);
+      } else {
+        missingOrInsufficient.push(h.symbol);
+      }
+    }
+
+    if (assets.length === 0) {
+      return res.status(400).json({
+        error: 'Insufficient historical observations for all portfolio holdings',
+        missingOrInsufficient
+      });
+    }
+
+    const sumW = assets.reduce((s, a) => s + a.weight, 0);
+    if (sumW > 0) {
+      assets.forEach(a => a.weight = Number((a.weight / sumW).toFixed(6)));
+      const currentSum = assets.reduce((s, a) => s + a.weight, 0);
+      assets[0].weight = Number((assets[0].weight + (1.0 - currentSum)).toFixed(6));
+    }
+
+    const risk = await mlClient.computeMultiAssetRisk(assets, bmPrices, 0.045, 0.95);
+    res.json({
+      portfolioValuation: pf.totalValue,
+      coverageRatio: Number((coveredValue / totalVal).toFixed(4)),
+      holdingsAnalyzed: assets.map(a => ({ symbol: a.symbol, weight: (a.weight * 100).toFixed(1) + '%' })),
+      missingOrInsufficient,
+      ...risk,
+      asOf: multiHist.asOf || pf.asOf,
+      source: multiHist.source || 'market-data-adapter'
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Hardened Classical Portfolio Optimization Endpoints (Phase 4)
+app.post('/api/portfolio/optimize', async (req, res) => {
+  try {
+    const {
+      assets,
+      maxTechWeight = 0.30,
+      maxSingleWeight = 0.40,
+      minCashBuffer = 0.05,
+      riskFreeRate = 0.045,
+      expectedReturns,
+      covMatrix
+    } = req.body || {};
+
+    if (!Array.isArray(assets) || assets.length === 0) {
+      return res.status(422).json({ error: 'Field "assets" must be a non-empty array' });
+    }
+
+    const result = await mlClient.optimizePortfolio(assets, {
+      maxTechWeight: Number(maxTechWeight),
+      maxSingleWeight: Number(maxSingleWeight),
+      minCashBuffer: Number(minCashBuffer),
+      riskFreeRate: Number(riskFreeRate),
+      expectedReturns,
+      covMatrix
+    });
+
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/portfolio/optimize', async (req, res) => {
+  try {
+    const maxTechWeight = req.query.maxTechWeight ? parseFloat(req.query.maxTechWeight) : 0.30;
+    const maxSingleWeight = req.query.maxSingleWeight ? parseFloat(req.query.maxSingleWeight) : 0.40;
+    const minCashBuffer = req.query.minCashBuffer ? parseFloat(req.query.minCashBuffer) : 0.05;
+
+    const pf = await marketData.getLivePortfolioState();
+    const holdings = pf.holdings || [];
+
+    if (holdings.length === 0) {
+      return res.status(400).json({ error: 'No holdings available in current portfolio' });
+    }
+
+    const tradableHoldings = holdings.filter(h => h.symbol && h.symbol !== 'USD');
+    const symbols = tradableHoldings.map(h => h.symbol);
+
+    let expectedReturns = null;
+    let covMatrix = null;
+
+    if (symbols.length > 0) {
+      try {
+        const multiHist = await marketData.getMultiAssetHistory(symbols, 90, '1d');
+        const returns = [];
+
+        for (const sym of symbols) {
+          const series = multiHist.series[sym];
+          if (series && series.prices && series.prices.length >= 20) {
+            const p = series.prices;
+            const r = [];
+            for (let t = 0; t < p.length - 1; t++) {
+              r.push((p[t + 1] - p[t]) / p[t]);
+            }
+            returns.push(r);
+          }
+        }
+
+        if (returns.length === symbols.length && returns.length > 0) {
+          const T = returns[0].length;
+          const means = returns.map(r => (r.reduce((a, b) => a + b, 0) / T) * 252);
+          const cov = [];
+          for (let i = 0; i < returns.length; i++) {
+            cov[i] = [];
+            for (let j = 0; j < returns.length; j++) {
+              let sumProd = 0;
+              const meanI = returns[i].reduce((a, b) => a + b, 0) / T;
+              const meanJ = returns[j].reduce((a, b) => a + b, 0) / T;
+              for (let t = 0; t < T; t++) {
+                sumProd += (returns[i][t] - meanI) * (returns[j][t] - meanJ);
+              }
+              cov[i][j] = (sumProd / (T - 1)) * 252;
+            }
+          }
+          expectedReturns = means;
+          covMatrix = cov;
+        }
+      } catch (histErr) {
+        console.warn('[API /portfolio/optimize] Historical price fetch skipped:', histErr.message);
+      }
+    }
+
+    const result = await mlClient.optimizePortfolio(holdings, {
+      maxTechWeight,
+      maxSingleWeight,
+      minCashBuffer,
+      expectedReturns,
+      covMatrix
+    });
+
+    res.json({
+      ...result,
+      portfolioValuation: pf.totalValue,
+      asOf: pf.asOf || new Date().toISOString()
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Research-Only Quantum Benchmark Endpoint (Explicitly isolated from live trading)
+app.post('/api/benchmark/quantum', async (req, res) => {
+  try {
+    const {
+      assets,
+      assetCount = 4,
+      maxTechWeight = 0.30,
+      maxSingleWeight = 0.35,
+      minCashBuffer = 0.05,
+      riskFreeRate = 0.045,
+      seed = 42
+    } = req.body || {};
+
+    if (assetCount > 16) {
+      return res.status(422).json({
+        error: 'Asset universe size exceeds 16-qubit limit for classical statevector simulation.'
+      });
+    }
+
+    const result = await mlClient.runQuantumBenchmark({
+      assets,
+      assetCount,
+      maxTechWeight,
+      maxSingleWeight,
+      minCashBuffer,
+      riskFreeRate,
+      seed
+    });
+
+    res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -304,40 +550,64 @@ Both assets are reflecting real-time market trading levels. Let me know if you w
 *Model Version: ${toolData.modelVersion} • Trained: ${new Date(toolData.trainedAt).toLocaleTimeString()} UTC. ${toolData.disclaimer}*`;
   }
   // 5. RISK ANALYSIS
-  else if (intent === 'risk_analysis' || q.includes('risk') || q.includes('sharpe') || q.includes('var')) {
+  else if (intent === 'risk_analysis' || q.includes('risk') || q.includes('sharpe') || q.includes('var') || q.includes('cvar') || q.includes('volatility') || q.includes('drawdown')) {
     toolName = 'compute_risk_metrics';
     res.write(`event: status\ndata: ${JSON.stringify(TOOL_STATUS_MAP[toolName])}\n\n`);
 
     const pf = await marketData.getLivePortfolioState();
-    const hist = await marketData.getHistory('NVDA', 120, '1d');
+    const tradableHoldings = (pf.holdings || []).filter(h => h.symbol && h.symbol !== 'USD');
+    const symbols = tradableHoldings.map(h => h.symbol);
+    const multiHist = await marketData.getMultiAssetHistory(symbols, 120, '1d');
     const bmHist = await marketData.getHistory('^GSPC', 120, '1d');
-    const risk = await mlClient.computeRiskMetrics(
-      (hist.candles || []).map(c => c.close),
-      (bmHist.candles || []).map(c => c.close)
-    );
-    const regime = await mlClient.detectMarketRegime((bmHist.candles || []).map(c => c.close));
+    const bmPrices = (bmHist.candles || []).map(c => c.close);
 
-    toolData = { ...risk, regime, portfolioValue: pf.totalValue };
-    modelsUsed = ['RiskAnalytics', 'KMeansRegime', 'VaR-CVaR'];
+    const totalVal = pf.totalValue || 1;
+    const assets = [];
+    for (const h of tradableHoldings) {
+      const series = multiHist.series[h.symbol];
+      if (series && series.prices && series.prices.length >= 20) {
+        assets.push({
+          symbol: h.symbol,
+          weight: (h.value || 0) / totalVal,
+          prices: series.prices,
+          dates: multiHist.dates
+        });
+      }
+    }
 
-    responseText = `### Quantitative Portfolio Risk Assessment
+    if (assets.length > 0) {
+      const sumW = assets.reduce((s, a) => s + a.weight, 0);
+      if (sumW > 0) {
+        assets.forEach(a => a.weight = Number((a.weight / sumW).toFixed(6)));
+        const currentSum = assets.reduce((s, a) => s + a.weight, 0);
+        assets[0].weight = Number((assets[0].weight + (1.0 - currentSum)).toFixed(6));
+      }
+    }
+
+    const risk = await mlClient.computeMultiAssetRisk(assets, bmPrices, 0.045, 0.95);
+    const regime = await mlClient.detectMarketRegime(bmPrices);
+
+    toolData = { ...risk, regime, portfolioValue: pf.totalValue, source: multiHist.source };
+    modelsUsed = ['MultiAssetRiskEngine', 'CovarianceMatrix', 'VaR-CVaR', 'KMeansRegime'];
+
+    responseText = `### Institutional Multi-Asset Portfolio Risk Intelligence
 
 * **Live Portfolio Valuation:** **$${pf.totalValue.toLocaleString()}** (Unrealized P&L: **+$${pf.unrealizedPnL.toLocaleString()}**)
-* **Institutional Risk Score:** **${risk.riskScore}/100** (${risk.riskLabel})
+* **Concentration (HHI):** **${risk.hhi10k} / 10,000** (${risk.concentrationLabel}) • Effective Assets: **${risk.effectiveNumAssets}**
 * **Market Regime:** **${regime.regimeLabel}** (Confidence: ${Math.round(regime.confidence * 100)}%)
 
-#### Risk Metrics Breakdown:
-* **Annualized Volatility:** **${risk.annualizedVolatility}%**
-* **Portfolio Beta:** **${risk.beta}** (vs S&P 500 benchmark)
+#### Core Portfolio Risk Metrics:
+* **Annualized Volatility ($\sigma_p$):** **${risk.annualizedVolatility}%** (Daily: ${risk.dailyVolatility}%)
+* **Portfolio Beta ($\beta$):** **${risk.beta}** (vs S&P 500 benchmark)
 * **Sharpe Ratio:** **${risk.sharpeRatio}** (Excess return over 4.5% risk-free yield)
-* **Value at Risk (VaR 95% 1-day):** **${risk.var95}%** (Estimated maximum daily loss under normal conditions)
-* **Conditional VaR (CVaR 95%):** **${risk.cvar95}%** (Expected tail loss in severe events)
-* **Historical Max Drawdown:** **${risk.maxDrawdown}%**
+* **Value at Risk (VaR 95% 1-day):** **${risk.var95}%** (Historical tail loss cutoff)
+* **Conditional VaR (CVaR / Expected Shortfall 95%):** **${risk.cvar95}%** (Average loss beyond 95% threshold)
+* **Historical Max Drawdown:** **-${risk.maxDrawdown}%**
 
-#### Key Risk Drivers:
-1. **Tech Concentration:** Technology equities (NVDA & AAPL) comprise over 50% of your equity exposure.
-2. **Crypto Beta:** Bitcoin introduces 2.2x market volatility relative to broad equities.
-3. **Yield Buffer:** Cash reserves ($3,862.00) provide liquid downside protection.`;
+#### Asset Weight & Allocation Breakdown:
+${assets.map(a => `* **${a.symbol}:** ${(a.weight * 100).toFixed(1)}% weighting`).join('\n')}
+
+*Data Source: ${multiHist.source || 'Market Data Adapter'} • Provenance: ${risk.provenance} (${risk.status})*`;
   }
   // 6. OPTIMIZE / REBALANCE
   else if (intent === 'optimize_rebalance' || q.includes('rebalance') || q.includes('optimize')) {
@@ -864,6 +1134,20 @@ app.post('/api/chat', async (req, res) => {
     }
   }
 });
+
+// Serve static frontend assets if dist folder exists (Production / Cloud hosting mode)
+if (fs.existsSync(distPath)) {
+  app.use(express.static(distPath));
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && !req.path.startsWith('/api')) {
+      const indexPath = path.join(distPath, 'index.html');
+      if (fs.existsSync(indexPath)) {
+        return res.sendFile(indexPath);
+      }
+    }
+    next();
+  });
+}
 
 app.listen(PORT, () => {
   console.log(`Areos AI multi-layer analytics server listening on port ${PORT}`);
