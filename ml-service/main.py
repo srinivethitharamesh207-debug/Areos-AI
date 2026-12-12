@@ -3,10 +3,14 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
+from dotenv import load_dotenv
+from pymongo import MongoClient, DESCENDING
+
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
 
 from nlp import intent_classifier, analyze_sentiment_batch
 from ml_analytics import (
@@ -113,13 +117,94 @@ class QuantumBenchmarkRequest(BaseModel):
     seed: Optional[int] = 42
 
 
+_mongo_client = None
+
+
+def get_mongo_db():
+    global _mongo_client
+    uri = os.getenv("MONGODB_URI", "").strip()
+    if not uri:
+        return None
+    if _mongo_client is None:
+        _mongo_client = MongoClient(uri, serverSelectionTimeoutMS=8000)
+    db_name = os.getenv("MONGODB_DB_NAME", "areos_ai").strip() or "areos_ai"
+    return _mongo_client[db_name]
+
+
 @app.get("/health")
 def health():
+    mongo_status = {"connected": False}
+    try:
+        db = get_mongo_db()
+        if db is not None:
+            db.command("ping")
+            mongo_status = {
+                "connected": True,
+                "dbName": db.name,
+                "historicalPrices": db["historical_prices"].estimated_document_count(),
+                "sentimentRecords": db["market_sentiment"].estimated_document_count(),
+                "liveQuotes": db["live_quotes"].estimated_document_count(),
+            }
+    except Exception as exc:
+        mongo_status = {"connected": False, "error": str(exc)}
+
     return {
         "status": "ok",
         "service": "Areos AI ML Service",
         "intentsLoaded": intent_classifier.is_trained,
+        "mongodb": mongo_status,
         "features": ["NLP", "Risk Metrics", "Multi-Asset Risk", "LSTM Forecasting", "Mean-Variance Optimizer", "Monte Carlo"]
+    }
+
+
+@app.get("/ml/kaggle-analyze")
+def kaggle_analyze_endpoint(
+    symbol: str = Query("NVDA"),
+    days: int = Query(180, ge=30, le=2000),
+    dataset: Optional[str] = Query(None)
+):
+    db = get_mongo_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MONGODB_URI not configured for ML service")
+
+    clean_sym = symbol.replace(".NS", "").upper()
+    query: Dict[str, Any] = {"symbol": clean_sym}
+    if dataset:
+        query["dataset"] = dataset
+
+    rows = list(
+        db["historical_prices"]
+        .find(query, {"_id": 0, "date": 1, "close": 1, "dataset": 1, "source": 1})
+        .sort("date", DESCENDING)
+        .limit(days * 2)
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"No historical records found in MongoDB for {clean_sym}")
+
+    by_date: Dict[str, float] = {}
+    datasets_used = set()
+    for r in rows:
+        d = r.get("date")
+        c = r.get("close")
+        if d and isinstance(c, (int, float)) and c > 0 and d not in by_date:
+            by_date[d] = float(c)
+            if r.get("dataset"):
+                datasets_used.add(r["dataset"])
+
+    ordered_dates = sorted(by_date.keys())[-days:]
+    prices = [by_date[d] for d in ordered_dates]
+    if len(prices) < 20:
+        raise HTTPException(status_code=422, detail=f"Insufficient historical points ({len(prices)}) for {clean_sym}")
+
+    return {
+        "symbol": clean_sym,
+        "observations": len(prices),
+        "dateRange": {"start": ordered_dates[0], "end": ordered_dates[-1]},
+        "datasetsUsed": sorted(datasets_used),
+        "risk": compute_risk_metrics(prices),
+        "regime": detect_market_regime(prices),
+        "trend": predict_short_term_trend(prices),
+        "forecast": generate_forecast(prices, clean_sym, 14),
     }
 
 @app.post("/nlp/classify")

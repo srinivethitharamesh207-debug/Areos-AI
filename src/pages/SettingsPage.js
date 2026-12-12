@@ -10,9 +10,15 @@ export const SettingsPage = {
 
   async fetchHealth() {
     try {
-      const res = await fetch('/api/health');
-      if (res.ok) {
-        this.healthData = await res.json();
+      const [healthRes, dbRes] = await Promise.all([
+        fetch('/api/health'),
+        fetch('/api/db/status').catch(() => null)
+      ]);
+      if (healthRes.ok) {
+        this.healthData = await healthRes.json();
+      }
+      if (dbRes && dbRes.ok) {
+        this.dbStatusData = await dbRes.json();
       }
     } catch {
       this.healthData = { status: 'offline', configured: false, model: 'unknown' };
@@ -79,6 +85,21 @@ export const SettingsPage = {
                 <span class="text-obsidian-cyan text-[10px]">ACTIVE</span>
               </div>
             </div>
+            <div>
+              <label class="block text-obsidian-textSecondary mb-1 font-mono text-[11px]">MongoDB Atlas & Kaggle Store</label>
+              <div id="mongoDbStatusBox" class="p-3 rounded-xl bg-obsidian-bg border border-obsidian-border space-y-1.5 font-mono text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="flex items-center space-x-2">
+                    <span id="mongoStatusDot" class="w-2 h-2 rounded-full bg-obsidian-warning"></span>
+                    <span id="mongoStatusText" class="text-obsidian-textPrimary">CHECKING ATLAS...</span>
+                  </span>
+                  <span id="mongoDbNameBadge" class="text-[10px] text-obsidian-cyan">areos_ai</span>
+                </div>
+                <div id="mongoCountsText" class="text-[10px] text-obsidian-textSecondary">
+                  Loading historical Kaggle & live quote metrics...
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -142,6 +163,42 @@ export const SettingsPage = {
 
   async mount() {
     await this.fetchHealth();
+
+    // Hydrate proxy & MongoDB status indicators with live /api/health & /api/db/status data
+    const proxyBox = document.getElementById('proxyConnectionStatus');
+    if (proxyBox && this.healthData) {
+      const ok = Boolean(this.healthData.configured);
+      proxyBox.innerHTML = `
+        <span class="flex items-center space-x-2">
+          <span class="w-2 h-2 rounded-full ${ok ? 'bg-obsidian-positive' : 'bg-obsidian-warning'}"></span>
+          <span class="text-obsidian-textPrimary">${ok ? 'CONNECTED TO GEMINI' : 'STANDBY / KEY PENDING'}</span>
+        </span>
+        <span class="text-[10px] text-obsidian-textSecondary">/api/chat</span>
+      `;
+    }
+
+    const mongoDot = document.getElementById('mongoStatusDot');
+    const mongoText = document.getElementById('mongoStatusText');
+    const mongoDbBadge = document.getElementById('mongoDbNameBadge');
+    const mongoCounts = document.getElementById('mongoCountsText');
+    const mongo = this.dbStatusData?.mongodb || this.healthData?.mongodb;
+    if (mongo && mongoText && mongoDot) {
+      if (mongo.connected) {
+        mongoDot.className = 'w-2 h-2 rounded-full bg-obsidian-positive';
+        mongoText.innerText = 'CONNECTED (MONGODB ATLAS)';
+        if (mongoDbBadge) mongoDbBadge.innerText = `${mongo.dbName} • ${mongo.dataSizeMB ?? 0} MB`;
+        const c = mongo.counts || {};
+        const dsCount = this.dbStatusData?.datasets?.length ?? 0;
+        if (mongoCounts) {
+          mongoCounts.innerText = `Kaggle datasets: ${dsCount} • Historical: ${(c.historical_prices || 0).toLocaleString()} • Sentiment: ${(c.market_sentiment || 0).toLocaleString()} • Live quotes: ${c.live_quotes || 0}`;
+        }
+      } else {
+        mongoDot.className = 'w-2 h-2 rounded-full bg-obsidian-negative';
+        mongoText.innerText = 'DISCONNECTED';
+        if (mongoCounts) mongoCounts.innerText = mongo.error || mongo.reason || 'MongoDB unavailable';
+      }
+    }
+
     const select = document.getElementById('selectModelEngine');
     const demoToggle = document.getElementById('toggleDemoMode');
     const btn = document.getElementById('btnSaveSettings');

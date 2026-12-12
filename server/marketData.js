@@ -1,4 +1,4 @@
-// server/marketData.js - Provider-Independent Market Data Engine with Adapter Architecture & Fallback Provenance
+// server/marketData.js - Provider-Independent Market Data Engine with MongoDB Atlas Persistence
 import {
   CompositeMarketDataAdapter,
   YahooFinanceAdapter,
@@ -6,34 +6,155 @@ import {
   normalizeSymbol,
   TICKER_MAP
 } from './adapters/marketDataAdapter.js';
+import {
+  isMongoConfigured,
+  upsertLiveQuotes,
+  getPersistedQuotes,
+  upsertHistoricalCandles,
+  getHistoricalCandlesFromMongo,
+  getKaggleSentimentSummary,
+  getPortfolioHoldingsFromMongo
+} from './db/mongo.js';
 
 export { normalizeSymbol, TICKER_MAP };
 
-// Initialize composite adapter (Yahoo Finance primary + Deterministic fixture fallback)
+export const yahooAdapter = new YahooFinanceAdapter();
+export const fixtureAdapter = new DeterministicFixtureAdapter();
+
+// Initialize composite adapter (used directly in isolated unit test mode)
 export const defaultAdapter = new CompositeMarketDataAdapter(
-  new YahooFinanceAdapter(),
-  new DeterministicFixtureAdapter()
+  yahooAdapter,
+  fixtureAdapter
 );
 
+function shouldUseStrictMongoMode() {
+  return process.env.NODE_ENV !== 'test' && process.env.USE_FIXTURES !== 'true' && isMongoConfigured();
+}
+
 /**
- * Fetch real-time quotes for one or multiple symbols
+ * Fetch real-time quotes for one or multiple symbols and persist to MongoDB.
+ * In strict MongoDB mode, falls back only to real persisted MongoDB quotes (no synthetic fixtures).
  */
 export async function getQuotes(symbols = ['NVDA', 'AAPL', 'VOO', 'BTC-USD', '^GSPC', '^NSEI']) {
-  return await defaultAdapter.getQuotes(symbols);
+  const normSymbols = Array.isArray(symbols) ? symbols.map(normalizeSymbol) : [normalizeSymbol(symbols)];
+
+  if (!shouldUseStrictMongoMode()) {
+    return await defaultAdapter.getQuotes(normSymbols);
+  }
+
+  try {
+    const live = await yahooAdapter.getQuotes(normSymbols);
+    const liveQuotes = live.quotes || {};
+    const missing = normSymbols.filter((s) => !liveQuotes[s]);
+
+    if (Object.keys(liveQuotes).length > 0) {
+      await upsertLiveQuotes(liveQuotes, live.source || 'yahoo-finance');
+    }
+
+    if (missing.length > 0) {
+      const persisted = await getPersistedQuotes(missing);
+      for (const sym of missing) {
+        if (persisted[sym]) {
+          liveQuotes[sym] = { ...persisted[sym], stale: true, source: 'mongodb-live-quotes' };
+        }
+      }
+    }
+
+    return {
+      quotes: liveQuotes,
+      asOf: live.asOf || new Date().toISOString(),
+      source: Object.keys(liveQuotes).length > 0 ? 'yahoo-finance+mongodb' : 'mongodb-live-quotes',
+      persistedToMongo: true,
+      stale: Boolean(live.stale || missing.length > 0)
+    };
+  } catch (err) {
+    const persisted = await getPersistedQuotes(normSymbols);
+    if (Object.keys(persisted).length > 0) {
+      return {
+        quotes: persisted,
+        asOf: new Date().toISOString(),
+        source: 'mongodb-live-quotes',
+        persistedToMongo: true,
+        stale: true,
+        warning: `Yahoo Finance live fetch failed (${err.message}); served persisted MongoDB quotes.`
+      };
+    }
+    throw new Error(`Live quotes unavailable from Yahoo Finance and no persisted quotes in MongoDB: ${err.message}`);
+  }
 }
 
 /**
- * Fetch historical candles for an asset
+ * Fetch historical candles for an asset.
+ * Uses Yahoo Finance (persisting into MongoDB) and/or Kaggle historical series in MongoDB.
  */
-export async function getHistory(symbol = 'NVDA', days = 120, interval = '1d') {
-  return await defaultAdapter.getHistory(symbol, days, interval);
+export async function getHistory(symbol = 'NVDA', days = 120, interval = '1d', options = {}) {
+  const norm = normalizeSymbol(symbol);
+  if (!shouldUseStrictMongoMode()) {
+    return await defaultAdapter.getHistory(norm, days, interval);
+  }
+
+  const preferKaggle = options.source === 'kaggle' || days > 365;
+  if (preferKaggle) {
+    const mongoCandles = await getHistoricalCandlesFromMongo(norm, days, options.dataset || null);
+    if (mongoCandles.length >= 5) {
+      return {
+        symbol: norm,
+        interval,
+        days,
+        candleCount: mongoCandles.length,
+        candles: mongoCandles,
+        asOf: new Date().toISOString(),
+        source: 'mongodb-kaggle',
+        stale: false,
+        warnings: []
+      };
+    }
+  }
+
+  try {
+    const liveHist = await yahooAdapter.getHistory(norm, days, interval);
+    if (liveHist.candles && liveHist.candles.length > 0) {
+      const market = norm.endsWith('.NS') || norm === '^NSEI' ? 'NSE' : 'US';
+      await upsertHistoricalCandles(norm, liveHist.candles, 'yahoo-finance-live', market);
+    }
+    return {
+      ...liveHist,
+      source: 'yahoo-finance+mongodb',
+      persistedToMongo: true
+    };
+  } catch (err) {
+    const mongoCandles = await getHistoricalCandlesFromMongo(norm, days, options.dataset || null);
+    if (mongoCandles.length >= 5) {
+      return {
+        symbol: norm,
+        interval,
+        days,
+        candleCount: mongoCandles.length,
+        candles: mongoCandles,
+        asOf: new Date().toISOString(),
+        source: 'mongodb-historical',
+        stale: true,
+        warnings: [`Yahoo Finance history unavailable (${err.message}); served MongoDB historical series.`]
+      };
+    }
+    throw new Error(`Historical data unavailable for ${norm} from Yahoo Finance and MongoDB: ${err.message}`);
+  }
 }
 
 /**
- * Fetch financial news headlines
+ * Fetch financial news headlines + Kaggle sentiment context from MongoDB
  */
 export async function getNews(symbol = 'market') {
-  return await defaultAdapter.getNews(symbol);
+  if (!shouldUseStrictMongoMode()) {
+    return await defaultAdapter.getNews(symbol);
+  }
+  const news = await yahooAdapter.getNews(symbol);
+  try {
+    const kaggleSentiment = await getKaggleSentimentSummary(5);
+    return { ...news, kaggleSentiment, source: 'yahoo-finance+mongodb' };
+  } catch {
+    return news;
+  }
 }
 
 /**
@@ -55,7 +176,7 @@ export async function getMultiAssetHistory(symbols = ['NVDA', 'AAPL', 'VOO', 'BT
   await Promise.all(
     normSymbols.map(async (sym) => {
       try {
-        const hist = await defaultAdapter.getHistory(sym, days, interval);
+        const hist = await getHistory(sym, days, interval);
         historyResults[sym] = hist.candles || [];
         if (hist.warnings && hist.warnings.length > 0) {
           warnings.push(...hist.warnings);
@@ -109,7 +230,7 @@ export async function getMultiAssetHistory(symbols = ['NVDA', 'AAPL', 'VOO', 'BT
     validSymbols,
     observationCount: commonDates.length,
     coverageRatio: normSymbols.length > 0 ? Number((validSymbols.length / normSymbols.length).toFixed(4)) : 1.0,
-    source: defaultAdapter.name || 'market-data-adapter',
+    source: shouldUseStrictMongoMode() ? 'yahoo-finance+mongodb' : (defaultAdapter.name || 'market-data-adapter'),
     asOf: new Date().toISOString(),
     warnings
   };
@@ -119,21 +240,27 @@ export async function getMultiAssetHistory(symbols = ['NVDA', 'AAPL', 'VOO', 'BT
  * Calculates live portfolio valuation based on current live quotes
  */
 export async function getLivePortfolioState() {
-  const defaultHoldings = [
+  let holdings = [
     { symbol: 'NVDA', name: 'NVIDIA Corp', shares: 120.0, avgCost: 112.50, sector: 'Technology' },
     { symbol: 'AAPL', name: 'Apple Inc', shares: 42.0, avgCost: 210.00, sector: 'Technology' },
     { symbol: 'VOO', name: 'Vanguard S&P 500 ETF', shares: 20.0, avgCost: 490.20, sector: 'Broad Market ETF' },
     { symbol: 'BTC-USD', name: 'Bitcoin (Vault)', shares: 0.084, avgCost: 62400.00, sector: 'Digital Assets' }
   ];
+  if (shouldUseStrictMongoMode()) {
+    const dbHoldings = await getPortfolioHoldingsFromMongo();
+    if (dbHoldings.length > 0) {
+      holdings = dbHoldings;
+    }
+  }
   const cashReserves = 3862.00;
 
-  const quoteSymbols = defaultHoldings.map(h => h.symbol);
-  const { quotes, stale, asOf, source } = await defaultAdapter.getQuotes(quoteSymbols);
+  const quoteSymbols = holdings.map(h => h.symbol);
+  const { quotes, stale, asOf, source } = await getQuotes(quoteSymbols);
 
   let totalEquityValue = 0;
   let totalCostBasis = 0;
 
-  const evaluatedHoldings = defaultHoldings.map(h => {
+  const evaluatedHoldings = holdings.map(h => {
     const q = quotes[h.symbol] || {};
     const currentPrice = q.price || h.avgCost;
     const value = currentPrice * h.shares;

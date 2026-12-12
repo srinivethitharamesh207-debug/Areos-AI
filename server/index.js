@@ -11,6 +11,15 @@ import * as mlClient from './mlClient.js';
 import * as marketData from './marketData.js';
 import { getLocalDataset, listLocalDatasets } from './data/localDatasets.js';
 import * as cubeService from './cubeService.js';
+import {
+  connectMongo,
+  isMongoConfigured,
+  getMongoHealth,
+  getKaggleDatasetsSummary,
+  getKaggleSentimentSummary,
+  searchSymbolsMetadata,
+  getPersistedQuotes
+} from './db/mongo.js';
 
 dotenv.config();
 
@@ -36,13 +45,17 @@ app.get('/api/health', async (req, res) => {
   const apiKey = process.env.GEMINI_API_KEY || '';
   const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
   const hasValidKey = apiKey && apiKey !== 'MY_GEMINI_API_KEY' && !apiKey.includes('placeholder');
-  const mlHealth = await mlClient.checkMLServiceHealth();
+  const [mlHealth, mongodb] = await Promise.all([
+    mlClient.checkMLServiceHealth(),
+    getMongoHealth().catch((err) => ({ connected: false, configured: isMongoConfigured(), error: err.message }))
+  ]);
 
   res.json({
     status: 'ok',
     configured: Boolean(hasValidKey),
     model,
     mlService: mlHealth.status,
+    mongodb,
     serverTime: new Date().toISOString()
   });
 });
@@ -53,6 +66,39 @@ app.get('/api/market/quotes', async (req, res) => {
     const symbols = req.query.symbols ? req.query.symbols.split(',') : ['NVDA', 'AAPL', 'VOO', 'BTC-USD', '^GSPC', '^NSEI', '^IXIC'];
     const quotes = await marketData.getQuotes(symbols);
     res.json(quotes);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/market/history', async (req, res) => {
+  try {
+    const symbol = req.query.symbol || 'NVDA';
+    const days = req.query.days ? parseInt(req.query.days, 10) : 120;
+    const interval = req.query.interval || '1d';
+    const source = req.query.source || 'auto';
+    const dataset = req.query.dataset || null;
+    const hist = await marketData.getHistory(symbol, days, interval, { source, dataset });
+    res.json(hist);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/market/sync', async (req, res) => {
+  try {
+    const symbols = Array.isArray(req.body?.symbols) && req.body.symbols.length > 0
+      ? req.body.symbols
+      : ['NVDA', 'AAPL', 'MSFT', 'TSLA', 'AMZN', 'GOOGL', 'VOO', 'BTC-USD', '^GSPC', '^NSEI', '^IXIC'];
+    const quotesRes = await marketData.getQuotes(symbols);
+    const persisted = await getPersistedQuotes(Object.keys(quotesRes.quotes || {}));
+    res.json({
+      syncedCount: Object.keys(quotesRes.quotes || {}).length,
+      persistedCount: Object.keys(persisted).length,
+      source: quotesRes.source,
+      asOf: quotesRes.asOf,
+      quotes: persisted
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -114,6 +160,7 @@ app.get('/api/analytics/insights', async (req, res) => {
       portfolio: pf,
       regime,
       sentiment,
+      kaggleSentiment: news.kaggleSentiment || null,
       risk,
       asOf: new Date().toISOString(),
       source: multiHist.source || 'live-analytics-pipeline'
@@ -327,6 +374,34 @@ app.post('/api/benchmark/quantum', async (req, res) => {
     });
 
     res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// MongoDB & Kaggle Datasets Endpoints
+app.get('/api/db/status', async (req, res) => {
+  try {
+    const [mongodb, datasets] = await Promise.all([
+      getMongoHealth(),
+      getKaggleDatasetsSummary()
+    ]);
+    res.json({ mongodb, datasets });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/db/kaggle', async (req, res) => {
+  try {
+    const q = (req.query.q || '').trim();
+    const limit = req.query.limit ? parseInt(req.query.limit, 10) : 15;
+    const [datasets, sentiment, symbols] = await Promise.all([
+      getKaggleDatasetsSummary(),
+      getKaggleSentimentSummary(limit),
+      searchSymbolsMetadata(q, limit)
+    ]);
+    res.json({ datasets, sentiment, symbols });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1028,7 +1103,8 @@ app.post('/api/chat', async (req, res) => {
       const reader = geminiRes.body.getReader();
       const decoder = new TextDecoder('utf-8');
       let buffer = '';
-      let detectedFunctionCall = null;
+      const detectedFunctionCalls = [];
+      const modelTurnParts = [];
 
       while (true) {
         if (clientAbortController.signal.aborted) break;
@@ -1052,7 +1128,10 @@ app.post('/api/chat', async (req, res) => {
 
             for (const part of parts) {
               if (part.functionCall) {
-                detectedFunctionCall = part.functionCall;
+                detectedFunctionCalls.push(part.functionCall);
+                modelTurnParts.push(part); // Preserve thoughtSignature and full functionCall part
+              } else if (part.thought) {
+                modelTurnParts.push(part);
               } else if (part.text) {
                 fullAccumulatedText += part.text;
                 res.write(`event: chunk\ndata: ${JSON.stringify({ text: part.text })}\n\n`);
@@ -1062,29 +1141,33 @@ app.post('/api/chat', async (req, res) => {
         }
       }
 
-      if (detectedFunctionCall) {
-        const fnName = detectedFunctionCall.name;
-        const fnArgs = detectedFunctionCall.args || {};
-        modelsUsed.push(fnName);
+      if (detectedFunctionCalls.length > 0) {
+        const toolResponseParts = [];
+        for (const call of detectedFunctionCalls) {
+          const fnName = call.name;
+          const fnArgs = call.args || {};
+          modelsUsed.push(fnName);
 
-        const statusInfo = TOOL_STATUS_MAP[fnName] || { message: `Executing ${fnName}...`, icon: 'ph-gear' };
-        res.write(`event: status\ndata: ${JSON.stringify(statusInfo)}\n\n`);
+          const statusInfo = TOOL_STATUS_MAP[fnName] || { message: `Executing ${fnName}...`, icon: 'ph-gear' };
+          res.write(`event: status\ndata: ${JSON.stringify(statusInfo)}\n\n`);
 
-        const toolResult = await executeTool(fnName, fnArgs);
-
-        contents.push({
-          role: 'model',
-          parts: [{ functionCall: detectedFunctionCall }]
-        });
-
-        contents.push({
-          role: 'function',
-          parts: [{
+          const toolResult = await executeTool(fnName, fnArgs);
+          toolResponseParts.push({
             functionResponse: {
               name: fnName,
               response: { result: toolResult }
             }
-          }]
+          });
+        }
+
+        contents.push({
+          role: 'model',
+          parts: modelTurnParts
+        });
+
+        contents.push({
+          role: 'user',
+          parts: toolResponseParts
         });
 
         continue;
@@ -1149,6 +1232,14 @@ if (fs.existsSync(distPath)) {
   });
 }
 
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   console.log(`Areos AI multi-layer analytics server listening on port ${PORT}`);
+  if (isMongoConfigured()) {
+    try {
+      const database = await connectMongo();
+      console.log(`[MongoDB] Connected cleanly via async/await to database "${database.databaseName}"`);
+    } catch (err) {
+      console.error(`[MongoDB] Connection failed on startup: ${err.message}`);
+    }
+  }
 });
