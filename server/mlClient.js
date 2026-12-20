@@ -3,6 +3,7 @@
 const ML_SERVICE_URL = process.env.ML_SERVICE_URL || 'http://localhost:8000';
 
 async function postML(endpoint, body) {
+  const strict = process.env.STRICT_NO_FALLBACK === 'true' && process.env.NODE_ENV !== 'test';
   try {
     const res = await fetch(`${ML_SERVICE_URL}${endpoint}`, {
       method: 'POST',
@@ -15,6 +16,9 @@ async function postML(endpoint, body) {
     }
     return await res.json();
   } catch (err) {
+    if (strict) {
+      throw new Error(`Python ML service call to ${endpoint} failed (strict no-fallback mode): ${err.message}`);
+    }
     console.warn(`[MLClient] Call to ${endpoint} failed: ${err.message}. Using integrated fallback.`);
     return null;
   }

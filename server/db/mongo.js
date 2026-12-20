@@ -290,3 +290,14 @@ export async function searchSymbolsMetadata(queryText = '', limit = 25) {
     .limit(limit)
     .toArray();
 }
+
+export async function getVentureDealsFromMongo(seedDeals = []) {
+  const database = await connectMongo();
+  const col = database.collection('venture_deals');
+  const count = await col.estimatedDocumentCount();
+  if (count === 0 && Array.isArray(seedDeals) && seedDeals.length > 0) {
+    const now = new Date();
+    await col.insertMany(seedDeals.map((d) => ({ ...d, seededAt: now })));
+  }
+  return await col.find({}, { projection: { _id: 0 } }).toArray();
+}

@@ -3,6 +3,7 @@ import * as marketData from './marketData.js';
 import * as mlClient from './mlClient.js';
 import { getLocalDataset, listLocalDatasets } from './data/localDatasets.js';
 import * as cubeService from './cubeService.js';
+import { isMongoConfigured, getVentureDealsFromMongo } from './db/mongo.js';
 
 export const TOOL_DECLARATIONS = [
   {
@@ -266,6 +267,7 @@ export async function executeTool(name, args = {}) {
         const sentiment = await mlClient.analyzeNewsSentiment(headlines, symbol);
         return {
           ...sentiment,
+          kaggleSentiment: news.kaggleSentiment || null,
           articles: news.articles,
           asOf: news.asOf,
           source: news.source,
@@ -435,13 +437,16 @@ export async function executeTool(name, args = {}) {
 
       case 'scan_startups': {
         const crit = (args.criteria || '').toLowerCase();
-        let list = STARTUPS_DATA;
+        let list = isMongoConfigured()
+          ? await getVentureDealsFromMongo(STARTUPS_DATA)
+          : STARTUPS_DATA;
         if (crit) {
           list = list.filter(s => s.sector.toLowerCase().includes(crit) || s.stage.toLowerCase().includes(crit) || s.risk.toLowerCase().includes(crit));
         }
         return {
           matchedCount: list.length,
           deals: list,
+          source: isMongoConfigured() ? 'mongodb-venture-deals' : 'local-deals',
           asOf: new Date().toISOString()
         };
       }

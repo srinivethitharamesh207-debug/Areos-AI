@@ -1082,7 +1082,7 @@ app.post('/api/chat', async (req, res) => {
           parsedMessage.toLowerCase().includes('no longer available') ||
           parsedMessage.toLowerCase().includes('api_key_invalid');
 
-        if (isKeyOrModelIssue) {
+        if (isKeyOrModelIssue && process.env.STRICT_NO_FALLBACK !== 'true') {
           const isLeaked = parsedMessage.toLowerCase().includes('leaked') || geminiRes.status === 403;
           const notice = isLeaked
             ? `> ⚠️ **Cloud Key Notice:** The configured \`GEMINI_API_KEY\` in your \`.env\` file was reported as leaked/revoked by Google Cloud (\`${parsedMessage}\`). Areos AI has automatically engaged the high-fidelity offline intelligence engine so your analysis is uninterrupted. Update \`GEMINI_API_KEY\` in \`.env\` with a fresh key to enable live cloud models.\n\n`
@@ -1200,8 +1200,16 @@ app.post('/api/chat', async (req, res) => {
       if (!res.writableEnded) res.end();
       return;
     }
-    console.warn('[POST /api/chat] Cloud inference unreachable, falling back to local engine:', err.message);
+    console.error('[POST /api/chat] Cloud inference failed:', err.message);
     if (!res.writableEnded) {
+      if (process.env.STRICT_NO_FALLBACK === 'true') {
+        res.write(`event: error\ndata: ${JSON.stringify({
+          message: `Gemini cloud inference error (strict no-fallback mode): ${err.message || 'Network error'}`,
+          code: 502
+        })}\n\n`);
+        res.end();
+        return;
+      }
       const notice = `> ℹ️ **Offline Engine Notice:** Remote cloud API was unreachable (\`${err.message || 'Network error'}\`). Areos AI has automatically engaged the high-fidelity local analytics engine.\n\n`;
       try {
         await handleLiveDemoStream(messages, entities, intentObj, res, clientAbortController, notice);
