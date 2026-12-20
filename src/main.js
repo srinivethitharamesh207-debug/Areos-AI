@@ -44,8 +44,9 @@ window.addEventListener('DOMContentLoaded', () => {
         }
       });
     } else {
+      const baseUrl = import.meta.env.BASE_URL || '/';
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch((err) => {
+        navigator.serviceWorker.register(`${baseUrl}sw.js`).catch((err) => {
           console.warn('Service worker registration failed:', err);
         });
       });
@@ -60,7 +61,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const searchSheetContainer = document.getElementById('searchSheetContainer');
   const toastContainer = document.getElementById('toastContainer');
 
-  const initialPath = window.location.pathname || '/overview';
+  const initialPath = router.normalizePath(window.location.pathname) || '/overview';
 
   if (desktopSidebarContainer) {
     desktopSidebarContainer.innerHTML = DesktopSidebar.render(initialPath);

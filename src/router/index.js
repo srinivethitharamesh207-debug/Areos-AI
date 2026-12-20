@@ -6,10 +6,11 @@ class Router {
     this.currentRoute = null;
     this.contentTarget = null;
     this.onRouteChanged = null;
+    this.basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
 
     // Listen to browser Back/Forward navigation
     window.addEventListener('popstate', () => {
-      this.handleRoute(window.location.pathname, false);
+      this.handleRoute(this.normalizePath(window.location.pathname), false);
     });
 
     // Intercept link clicks with data-link attribute
@@ -25,6 +26,23 @@ class Router {
     });
   }
 
+  // Strip configured Vite BASE_URL prefix (e.g. /Areos-AI) for internal route matching
+  normalizePath(rawPath = '/') {
+    let p = rawPath || '/';
+    if (this.basePath && (p === this.basePath || p.startsWith(`${this.basePath}/`))) {
+      p = p.slice(this.basePath.length) || '/';
+    }
+    if (p.length > 1 && p.endsWith('/')) {
+      p = p.slice(0, -1);
+    }
+    return p;
+  }
+
+  withBase(appPath = '/') {
+    const clean = appPath.startsWith('/') ? appPath : `/${appPath}`;
+    return `${this.basePath}${clean}` || '/';
+  }
+
   // Register a route handler
   register(path, pageComponent) {
     this.routes[path] = pageComponent;
@@ -34,30 +52,29 @@ class Router {
   init(containerId, onRouteChanged) {
     this.contentTarget = document.getElementById(containerId);
     this.onRouteChanged = onRouteChanged;
-    
+
     // Initial route handling
-    const initialPath = window.location.pathname;
+    const initialPath = this.normalizePath(window.location.pathname);
     this.handleRoute(initialPath, false);
   }
 
   // Programmatically navigate to a path
   navigate(path) {
-    if (window.location.pathname === path) return;
-    window.history.pushState(null, null, path);
-    this.handleRoute(path, true);
+    const normalized = this.normalizePath(path);
+    const fullTarget = this.withBase(normalized);
+    if (window.location.pathname === fullTarget) return;
+    window.history.pushState(null, null, fullTarget);
+    this.handleRoute(normalized, true);
   }
 
   // Handle current route rendering
-  handleRoute(path, isPush = true) {
+  handleRoute(rawPath, isPush = true) {
+    let path = this.normalizePath(rawPath);
+
     // Redirect root to /overview
     if (path === '/' || path === '') {
-      window.history.replaceState(null, null, '/overview');
       path = '/overview';
-    }
-
-    // Strip trailing slash if present
-    if (path.length > 1 && path.endsWith('/')) {
-      path = path.slice(0, -1);
+      window.history.replaceState(null, null, this.withBase(path));
     }
 
     const pageComponent = this.routes[path] || this.routes['*'];
