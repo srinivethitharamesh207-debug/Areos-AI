@@ -1,6 +1,7 @@
 // src/pages/SettingsPage.js – Route: /settings (Mobile-First System & AI Configuration)
 
 import { Toast } from '../components/Toast.js';
+import { apiUrl, getApiBaseUrl, setApiBaseUrl } from '../utils/api.js';
 
 const STORAGE_MODEL_KEY = 'areos_selected_model';
 const STORAGE_DEMO_KEY = 'areos_demo_mode';
@@ -11,8 +12,8 @@ export const SettingsPage = {
   async fetchHealth() {
     try {
       const [healthRes, dbRes] = await Promise.all([
-        fetch('/api/health'),
-        fetch('/api/db/status').catch(() => null)
+        fetch(apiUrl('/api/health')),
+        fetch(apiUrl('/api/db/status')).catch(() => null)
       ]);
       if (healthRes.ok) {
         this.healthData = await healthRes.json();
@@ -27,12 +28,13 @@ export const SettingsPage = {
 
   render() {
     let selectedModel = localStorage.getItem(STORAGE_MODEL_KEY);
-    if (!selectedModel || selectedModel.startsWith('gemini-2.') || selectedModel.startsWith('gemini-1.')) {
-      selectedModel = 'gemini-3.8-flash';
-      localStorage.setItem(STORAGE_MODEL_KEY, 'gemini-3.8-flash');
+    if (!selectedModel || selectedModel === 'gemini-2.5-flash' || selectedModel.startsWith('gemini-1.')) {
+      selectedModel = 'gemini-3.5-flash-lite';
+      localStorage.setItem(STORAGE_MODEL_KEY, 'gemini-3.5-flash-lite');
     }
     const isDemoMode = localStorage.getItem(STORAGE_DEMO_KEY) === 'true';
     const isConfigured = this.healthData?.configured;
+    const apiBaseUrl = getApiBaseUrl();
 
     return `
     <div class="space-y-4 pb-20 select-none">
@@ -122,13 +124,26 @@ export const SettingsPage = {
             </div>
 
             <div>
+              <label class="block text-obsidian-textSecondary mb-1 font-mono text-[11px]">Backend API Endpoint (Optional for Static Hosting)</label>
+              <input
+                type="url"
+                id="inputApiBaseUrl"
+                value="${apiBaseUrl}"
+                placeholder="https://your-areos-backend.onrender.com (blank for local /api)"
+                class="w-full h-11 bg-obsidian-bg border border-obsidian-border rounded-xl px-3.5 text-obsidian-textPrimary font-mono text-xs focus:border-obsidian-cyan focus:outline-none"
+              />
+            </div>
+
+            <div>
               <label class="block text-obsidian-textSecondary mb-1 font-mono text-[11px]">Model Selection</label>
               <select id="selectModelEngine" class="w-full h-11 bg-obsidian-bg border border-obsidian-border rounded-xl px-3 text-obsidian-textPrimary font-mono focus:border-obsidian-cyan focus:outline-none">
-                <option value="gemini-3.8-flash" ${selectedModel === 'gemini-3.8-flash' ? 'selected' : ''}>Gemini 3.8 Flash (Recommended, Ultra Low Latency)</option>
-                <option value="gemini-3.8-pro" ${selectedModel === 'gemini-3.8-pro' ? 'selected' : ''}>Gemini 3.8 Pro (Deep Venture & Macro Reasoning)</option>
+                <option value="gemini-3.5-flash-lite" ${selectedModel === 'gemini-3.5-flash-lite' ? 'selected' : ''}>Gemini 3.5 Flash Lite (Recommended, Fast & Reliable)</option>
+                <option value="gemini-3.8-flash" ${selectedModel === 'gemini-3.8-flash' ? 'selected' : ''}>Gemini 3.8 Flash (Low Latency Tool Execution)</option>
+                <option value="gemini-flash-latest" ${selectedModel === 'gemini-flash-latest' ? 'selected' : ''}>Gemini Flash Latest (Auto Alias)</option>
+                <option value="gemini-pro-latest" ${selectedModel === 'gemini-pro-latest' ? 'selected' : ''}>Gemini Pro Latest (Deep Macro Reasoning)</option>
               </select>
               <p class="text-[10px] text-obsidian-textSecondary mt-1 font-mono">
-                Active model: gemini-3.8-flash. Streaming SSE with tool execution.
+                Active model: ${selectedModel}. Streaming SSE with tool execution.
               </p>
             </div>
 
@@ -201,6 +216,7 @@ export const SettingsPage = {
 
     const select = document.getElementById('selectModelEngine');
     const demoToggle = document.getElementById('toggleDemoMode');
+    const apiInput = document.getElementById('inputApiBaseUrl');
     const btn = document.getElementById('btnSaveSettings');
 
     if (btn) {
@@ -210,6 +226,9 @@ export const SettingsPage = {
         }
         if (demoToggle) {
           localStorage.setItem(STORAGE_DEMO_KEY, demoToggle.checked ? 'true' : 'false');
+        }
+        if (apiInput) {
+          setApiBaseUrl(apiInput.value);
         }
         Toast.show('Settings and AI preferences saved.');
       });

@@ -4,6 +4,7 @@
 import { parseMarkdown } from '../utils/markdown.js';
 import { sendMessage } from '../services/chatService.js';
 import { Toast } from '../components/Toast.js';
+import { apiUrl } from '../utils/api.js';
 
 const STORAGE_CONVERSATIONS_KEY = 'areos_ai_conversations_v3';
 const STORAGE_ACTIVE_ID_KEY = 'areos_ai_active_conv_id_v3';
@@ -144,7 +145,7 @@ export const AIIntelligencePage = {
     Toast.show(`Importing ${cubeName} from Cube.dev...`);
 
     try {
-      const res = await fetch('/api/cube/import', {
+      const res = await fetch(apiUrl('/api/cube/import'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ cubeName })
@@ -1070,9 +1071,9 @@ export const AIIntelligencePage = {
     const aiMsgIdx = conv.messages.length - 1;
 
     let selectedModel = localStorage.getItem('areos_selected_model');
-    if (!selectedModel || selectedModel.startsWith('gemini-2.') || selectedModel.startsWith('gemini-1.')) {
-      selectedModel = 'gemini-3.8-flash';
-      localStorage.setItem('areos_selected_model', 'gemini-3.8-flash');
+    if (!selectedModel || selectedModel === 'gemini-2.5-flash' || selectedModel === 'gemini-flash-latest' || selectedModel.startsWith('gemini-1.')) {
+      selectedModel = 'gemini-3.5-flash-lite';
+      localStorage.setItem('areos_selected_model', 'gemini-3.5-flash-lite');
     }
     const isDemoMode = localStorage.getItem('areos_demo_mode') === 'true';
 
@@ -1661,7 +1662,7 @@ export const AIIntelligencePage = {
 
     // 5-minute background polling for live insights and freshness badge
     const updateInsightsFreshness = () => {
-      fetch('/api/analytics/insights')
+      fetch(apiUrl('/api/analytics/insights'))
         .then(r => r.ok ? r.json() : null)
         .then(data => {
           if (!data) return;

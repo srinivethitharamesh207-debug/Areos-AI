@@ -1,5 +1,6 @@
 // src/services/chatService.js - Real-time SSE Chat Service for Areos AI
-// Communicates exclusively via POST /api/chat with the secure backend proxy.
+// Communicates via POST /api/chat (or configured VITE_API_BASE_URL / Settings backend URL).
+import { apiUrl, getApiBaseUrl } from '../utils/api.js';
 
 /**
  * Sends messages to Areos AI backend proxy and streams the response token by token via SSE.
@@ -24,7 +25,8 @@ export async function sendMessage({
   onPipeline,
   signal
 }) {
-  const response = await fetch('/api/chat', {
+  const chatEndpoint = apiUrl('/api/chat');
+  const response = await fetch(chatEndpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
@@ -38,6 +40,11 @@ export async function sendMessage({
   });
 
   if (!response.ok) {
+    if (response.status === 404 && !getApiBaseUrl()) {
+      throw new Error(
+        'Backend API (/api/chat) returned 404. GitHub Pages only hosts static frontend files — open Settings to configure a live Backend API URL or run locally with `npm run dev`.'
+      );
+    }
     let errMessage = `Server error HTTP ${response.status}`;
     try {
       const errJson = await response.json();

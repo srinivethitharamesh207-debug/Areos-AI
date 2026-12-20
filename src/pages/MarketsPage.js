@@ -1,6 +1,7 @@
 // src/pages/MarketsPage.js – Route: /markets (Institutional Landscape Market Cockpit)
 
 import { Toast } from '../components/Toast.js';
+import { apiUrl } from '../utils/api.js';
 
 const marketSets = {
   SP500: {
@@ -342,7 +343,7 @@ export const MarketsPage = {
     });
 
     // Fetch live quotes for indices and top movers
-    fetch('/api/market/quotes?symbols=^GSPC,^NSEI,^IXIC,BTC-USD,NVDA,AAPL,MSFT,TSLA')
+    fetch(apiUrl('/api/market/quotes?symbols=^GSPC,^NSEI,^IXIC,BTC-USD,NVDA,AAPL,MSFT,TSLA'))
       .then(r => r.ok ? r.json() : null)
       .then(data => {
         if (!data || !data.quotes) return;

@@ -43,7 +43,7 @@ app.use((req, res, next) => {
 // Health check endpoint
 app.get('/api/health', async (req, res) => {
   const apiKey = process.env.GEMINI_API_KEY || '';
-  const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const hasValidKey = apiKey && apiKey !== 'MY_GEMINI_API_KEY' && !apiKey.includes('placeholder');
   const [mlHealth, mongodb] = await Promise.all([
     mlClient.checkMLServiceHealth(),
@@ -998,9 +998,12 @@ app.post('/api/chat', async (req, res) => {
 
   // Check API key for live Gemini execution
   const apiKey = process.env.GEMINI_API_KEY || '';
-  let selectedModel = reqModel || process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-  if (!selectedModel || selectedModel.startsWith('gemini-2.') || selectedModel.startsWith('gemini-1.')) {
-    selectedModel = 'gemini-3.8-flash';
+  const defaultModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+  let selectedModel = reqModel || defaultModel;
+  if (!selectedModel || selectedModel === 'gemini-2.5-flash' || selectedModel.startsWith('gemini-1.')) {
+    selectedModel = 'gemini-3.5-flash-lite';
+  } else if (selectedModel === 'gemini-3.8-pro') {
+    selectedModel = 'gemini-pro-latest';
   }
   const hasKey = apiKey && apiKey !== 'MY_GEMINI_API_KEY' && !apiKey.includes('placeholder');
 
@@ -1057,12 +1060,19 @@ app.post('/api/chat', async (req, res) => {
         generationConfig: { temperature: 0.6 }
       };
 
-      const geminiRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestBody),
-        signal: clientAbortController.signal
-      });
+      let geminiRes = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        geminiRes = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestBody),
+          signal: clientAbortController.signal
+        });
+        if (geminiRes.status !== 503 && geminiRes.status !== 429) break;
+        if (attempt < 2) {
+          await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+        }
+      }
 
       if (!geminiRes.ok) {
         const errorText = await geminiRes.text();

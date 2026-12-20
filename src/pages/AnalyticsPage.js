@@ -1,6 +1,7 @@
 // src/pages/AnalyticsPage.js – Route: /analytics (Mobile-First Institutional Multi-Asset Risk Intelligence)
 
 import { Toast } from '../components/Toast.js';
+import { apiUrl } from '../utils/api.js';
 
 export const AnalyticsPage = {
   render() {
@@ -258,7 +259,7 @@ export const AnalyticsPage = {
     try {
       if (provBadge) provBadge.innerText = 'Calculating...';
 
-      const res = await fetch('/api/analytics/portfolio-risk');
+      const res = await fetch(apiUrl('/api/analytics/portfolio-risk'));
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.error || `Server responded with ${res.status}`);

@@ -65,54 +65,54 @@ export const AppHeader = {
     }
 
     return `
-    <header id="appHeader" class="h-14 sm:h-16 flex-shrink-0 bg-obsidian-sidebar/95 backdrop-blur-md border-b border-obsidian-border px-3 sm:px-6 flex items-center justify-between z-20 select-none">
+    <header id="appHeader" class="h-14 sm:h-16 flex-shrink-0 bg-obsidian-sidebar/95 backdrop-blur-md border-b border-obsidian-border px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3 overflow-hidden z-20 select-none">
       
       <!-- Left: Mobile Menu / Brand & Breadcrumb Title -->
-      <div class="flex items-center space-x-3">
+      <div class="flex items-center space-x-2.5 min-w-0">
         <!-- Mobile Sidebar Toggle / Home link -->
-        <a href="/overview" data-link class="md:hidden w-8 h-8 rounded-lg bg-obsidian-card border border-obsidian-border flex items-center justify-center text-obsidian-cyan">
+        <a href="/overview" data-link class="md:hidden w-8 h-8 rounded-lg bg-obsidian-card border border-obsidian-border flex items-center justify-center text-obsidian-cyan shrink-0">
           <i class="ph ph-polygon text-base"></i>
         </a>
 
         <!-- Breadcrumbs Title -->
-        <div>
-          <div class="flex items-center space-x-2">
-            <i class="ph ${pageMeta.icon} text-sm text-obsidian-cyan hidden sm:inline"></i>
-            <h1 class="text-sm sm:text-base font-bold tracking-tight text-obsidian-textPrimary font-sans" id="headerTitleText">
+        <div class="min-w-0">
+          <div class="flex items-center space-x-2 whitespace-nowrap">
+            <i class="ph ${pageMeta.icon} text-sm text-obsidian-cyan hidden sm:inline shrink-0"></i>
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-obsidian-textPrimary font-sans whitespace-nowrap truncate" id="headerTitleText">
               ${pageMeta.title}
             </h1>
           </div>
-          <p class="text-[10px] text-obsidian-textSecondary font-mono hidden md:block">
-            Terminal / <span class="text-obsidian-cyan">${path.replace('/', '')}</span> • High-Fidelity Market Stream
+          <p class="text-[10px] text-obsidian-textSecondary font-mono hidden md:block whitespace-nowrap truncate">
+            Terminal / <span class="text-obsidian-cyan">${path.replace('/', '')}</span><span class="hidden 2xl:inline"> • High-Fidelity Market Stream</span>
           </p>
         </div>
       </div>
 
-      <!-- Center: Real-Time Market Indices Ticker Banner (Visible on md & up) -->
-      <div class="hidden xl:flex items-center space-x-3 px-3 py-1.5 rounded-xl bg-obsidian-card/80 border border-obsidian-border/80 text-[11px] font-mono">
+      <!-- Center: Real-Time Market Indices Ticker Banner (Visible on xl & up without wrapping) -->
+      <div class="hidden xl:flex items-center space-x-2.5 px-3 py-1.5 rounded-xl bg-obsidian-card/80 border border-obsidian-border/80 text-[11px] font-mono whitespace-nowrap shrink-0">
         <!-- S&P 500 -->
-        <a href="/markets" data-link class="flex items-center space-x-1.5 hover:text-obsidian-cyan transition-colors">
+        <a href="/markets" data-link class="flex items-center space-x-1.5 hover:text-obsidian-cyan transition-colors whitespace-nowrap">
           <span class="text-obsidian-textSecondary font-semibold">S&P 500</span>
           <span class="text-obsidian-textPrimary font-bold">5,842.10</span>
           <span class="text-obsidian-positive text-[10px]">+1.24%</span>
         </a>
         <span class="text-obsidian-border">•</span>
         <!-- NASDAQ -->
-        <a href="/markets" data-link class="flex items-center space-x-1.5 hover:text-obsidian-cyan transition-colors">
+        <a href="/markets" data-link class="flex items-center space-x-1.5 hover:text-obsidian-cyan transition-colors whitespace-nowrap">
           <span class="text-obsidian-textSecondary font-semibold">NASDAQ</span>
           <span class="text-obsidian-textPrimary font-bold">18,340.65</span>
           <span class="text-obsidian-positive text-[10px]">+1.92%</span>
         </a>
-        <span class="text-obsidian-border">•</span>
+        <span class="text-obsidian-border hidden 2xl:inline">•</span>
         <!-- NIFTY 50 -->
-        <a href="/markets" data-link class="flex items-center space-x-1.5 hover:text-obsidian-cyan transition-colors">
+        <a href="/markets" data-link class="hidden 2xl:flex items-center space-x-1.5 hover:text-obsidian-cyan transition-colors whitespace-nowrap">
           <span class="text-obsidian-textSecondary font-semibold">NIFTY 50</span>
           <span class="text-obsidian-textPrimary font-bold">25,182.40</span>
           <span class="text-obsidian-positive text-[10px]">+0.86%</span>
         </a>
         <span class="text-obsidian-border">•</span>
         <!-- BTC -->
-        <a href="/markets" data-link class="flex items-center space-x-1.5 hover:text-obsidian-cyan transition-colors">
+        <a href="/markets" data-link class="flex items-center space-x-1.5 hover:text-obsidian-cyan transition-colors whitespace-nowrap">
           <span class="text-obsidian-textSecondary font-semibold">BTC</span>
           <span class="text-obsidian-textPrimary font-bold">$68,412</span>
           <span class="text-obsidian-positive text-[10px]">+3.45%</span>
@@ -120,7 +120,7 @@ export const AppHeader = {
       </div>
 
       <!-- Right: Action Bar (Search, Ask AI, Notifications, Profile) -->
-      <div class="flex items-center space-x-2 sm:space-x-2.5">
+      <div class="flex items-center space-x-2 sm:space-x-2.5 shrink-0 whitespace-nowrap">
         
         <!-- Global Search Command Trigger -->
         <button id="btnHeaderSearch" class="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl bg-obsidian-card border border-obsidian-border hover:border-obsidian-cyan/40 text-obsidian-textSecondary hover:text-obsidian-textPrimary flex items-center space-x-2 active:scale-95 transition-all" title="Search Everything (⌘K)">

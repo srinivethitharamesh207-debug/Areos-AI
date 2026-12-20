@@ -1,6 +1,7 @@
 // src/pages/OverviewPage.js – Route: /overview (Institutional Landscape Dashboard)
 
 import { Toast } from '../components/Toast.js';
+import { apiUrl } from '../utils/api.js';
 
 export const OverviewPage = {
   getGreeting() {
@@ -550,7 +551,7 @@ export const OverviewPage = {
     }
 
     // Fetch live portfolio valuation
-    fetch('/api/portfolio/live')
+    fetch(apiUrl('/api/portfolio/live'))
       .then(r => r.ok ? r.json() : null)
       .then(pf => {
         if (!pf) return;
@@ -570,7 +571,7 @@ export const OverviewPage = {
       .catch(() => {});
 
     // Fetch live analytics insights
-    fetch('/api/analytics/insights')
+    fetch(apiUrl('/api/analytics/insights'))
       .then(r => r.ok ? r.json() : null)
       .then(data => {
         if (!data) return;

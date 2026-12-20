@@ -1,6 +1,7 @@
 // src/pages/PortfolioPage.js – Route: /portfolio (Mobile-First Portfolio Intelligence)
 
 import { Toast } from '../components/Toast.js';
+import { apiUrl } from '../utils/api.js';
 
 const holdings = [
   { symbol: 'NVDA', name: 'NVIDIA Corp', shares: '120.0', avgPrice: '$112.50', value: '$16,614.00', change: '+4.82%', isPositive: true },
@@ -300,7 +301,7 @@ export const PortfolioPage = {
         `;
       }
 
-      fetch(`/api/portfolio/optimize?maxTechWeight=${maxTech}&maxSingleWeight=${maxSingle}&minCashBuffer=${minCash}`)
+      fetch(apiUrl(`/api/portfolio/optimize?maxTechWeight=${maxTech}&maxSingleWeight=${maxSingle}&minCashBuffer=${minCash}`))
         .then(r => r.json())
         .then(res => {
           if (!res) throw new Error('Empty response from optimizer');
@@ -481,7 +482,7 @@ export const PortfolioPage = {
     }
 
     // Fetch live portfolio data from /api/portfolio/live
-    fetch('/api/portfolio/live')
+    fetch(apiUrl('/api/portfolio/live'))
       .then(r => r.ok ? r.json() : null)
       .then(pf => {
         if (!pf || !pf.holdings) return;
