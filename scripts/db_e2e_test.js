@@ -101,6 +101,28 @@ async function main() {
   const optimize = await fetchJson(`${BASE_API}/api/portfolio/optimize?maxTechWeight=0.40&maxSingleWeight=0.45&minCashBuffer=0.05`);
   assert.ok(optimize.solverStatus && optimize.targetWeights && optimize.allocationComparison, 'Optimizer must return solverStatus, targetWeights, and allocationComparison');
 
+  console.log('\n=== 2b. JARVIS Memory, Tasks, Startup Diligence & Watchlist MongoDB CRUD ===');
+  const memPost = await fetch(`${BASE_API}/api/assistant/memory`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: 'e2e_test_rule', fact: 'Keep cash reserve above 10%', category: 'test' })
+  });
+  assert.equal(memPost.status, 200);
+  const memGet = await fetchJson(`${BASE_API}/api/assistant/memory?q=e2e_test_rule`);
+  assert.ok(memGet.memories.some((m) => m.key === 'e2e_test_rule'));
+  await fetch(`${BASE_API}/api/assistant/memory/e2e_test_rule`, { method: 'DELETE' });
+
+  const startupsRes = await fetchJson(`${BASE_API}/api/startups`);
+  assert.ok(startupsRes.deals.length >= 12, 'Expected at least 12 seeded venture deals');
+  const diligencePost = await fetch(`${BASE_API}/api/startups/NQ/diligence`, { method: 'POST' });
+  const diligenceJson = await diligencePost.json();
+  assert.equal(diligencePost.status, 200);
+  assert.ok(diligenceJson.memo?.runwayMonths > 0);
+
+  const wlRes = await fetchJson(`${BASE_API}/api/watchlist`);
+  assert.ok(wlRes.items.length >= 5, 'Expected persisted watchlist items');
+  console.log('JARVIS Memory, Startups Diligence & Watchlist CRUD verified.');
+
   console.log('\n=== 3. Python ML Service Direct MongoDB Kaggle Analytics ===');
   const mlHealth = await fetchJson(`${BASE_ML}/health`);
   assert.equal(mlHealth.status, 'ok');

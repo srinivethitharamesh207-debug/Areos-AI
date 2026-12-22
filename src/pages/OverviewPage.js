@@ -37,7 +37,7 @@ export const OverviewPage = {
             <span id="overviewDate">Oct 4 • LIVE STREAM</span>
           </div>
 
-          <a href="/ai-intelligence" data-link class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-obsidian-cyan to-obsidian-aiPurple text-black font-semibold text-xs flex items-center space-x-1.5 shadow-[0_0_12px_rgba(34,211,238,0.25)] hover:brightness-110 active:scale-95 transition-all">
+          <a href="/ai-intelligence" data-link class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-obsidian-cyan to-obsidian-aiPurple text-black font-semibold text-xs flex items-center space-x-1.5 shadow-[0_0_14px_rgba(255,176,32,0.3)] hover:brightness-110 active:scale-95 transition-all">
             <i class="ph-fill ph-sparkle text-sm"></i>
             <span>Ask Copilot</span>
           </a>
@@ -182,24 +182,24 @@ export const OverviewPage = {
               <svg class="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 900 240">
                 <defs>
                   <linearGradient id="ovGradientWide" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.25"/>
-                    <stop offset="60%" stop-color="#22D3EE" stop-opacity="0.08"/>
-                    <stop offset="100%" stop-color="#22D3EE" stop-opacity="0.0"/>
+                    <stop offset="0%" stop-color="#FFB020" stop-opacity="0.28"/>
+                    <stop offset="60%" stop-color="#FF6A00" stop-opacity="0.09"/>
+                    <stop offset="100%" stop-color="#FFB020" stop-opacity="0.0"/>
                   </linearGradient>
                 </defs>
                 <!-- Grid Lines -->
-                <line x1="0" y1="60" x2="900" y2="60" stroke="#202A35" stroke-dasharray="4 4" stroke-width="1"/>
-                <line x1="0" y1="120" x2="900" y2="120" stroke="#202A35" stroke-dasharray="4 4" stroke-width="1"/>
-                <line x1="0" y1="180" x2="900" y2="180" stroke="#202A35" stroke-dasharray="4 4" stroke-width="1"/>
+                <line x1="0" y1="60" x2="900" y2="60" stroke="#2E2212" stroke-dasharray="4 4" stroke-width="1"/>
+                <line x1="0" y1="120" x2="900" y2="120" stroke="#2E2212" stroke-dasharray="4 4" stroke-width="1"/>
+                <line x1="0" y1="180" x2="900" y2="180" stroke="#2E2212" stroke-dasharray="4 4" stroke-width="1"/>
 
                 <!-- Area Fill -->
                 <polygon points="0,240 0,170 120,155 240,165 360,115 480,135 600,85 750,55 900,30 900,240" fill="url(#ovGradientWide)"/>
                 
                 <!-- Trend Curve Line -->
-                <path d="M0,170 Q120,150 240,165 T480,135 T750,55 T900,30" fill="none" stroke="#22D3EE" stroke-width="2.75" stroke-linecap="round"/>
+                <path d="M0,170 Q120,150 240,165 T480,135 T750,55 T900,30" fill="none" stroke="#FFB020" stroke-width="2.75" stroke-linecap="round"/>
                 
                 <!-- Peak Indicator Circle with Ring Pulse -->
-                <circle cx="900" cy="30" r="5" fill="#67E8F9" stroke="#080B10" stroke-width="2.5"/>
+                <circle cx="900" cy="30" r="5" fill="#FCD34D" stroke="#030304" stroke-width="2.5"/>
               </svg>
 
               <!-- Floating Tooltip Box -->
@@ -386,15 +386,15 @@ export const OverviewPage = {
             <div class="flex flex-col items-center py-2 space-y-4">
               <div class="relative w-36 h-36 flex items-center justify-center flex-shrink-0">
                 <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#161D26" stroke-width="12"></circle>
+                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#19130B" stroke-width="12"></circle>
                   <!-- Equities 54% -->
-                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#22D3EE" stroke-width="12" stroke-dasharray="169.5 314" stroke-dashoffset="0"></circle>
+                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#FFB020" stroke-width="12" stroke-dasharray="169.5 314" stroke-dashoffset="0"></circle>
                   <!-- ETFs 22% -->
-                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#A78BFA" stroke-width="12" stroke-dasharray="69.1 314" stroke-dashoffset="-169.5"></circle>
+                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#FF6A00" stroke-width="12" stroke-dasharray="69.1 314" stroke-dashoffset="-169.5"></circle>
                   <!-- Crypto 12% -->
-                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#64748B" stroke-width="12" stroke-dasharray="37.7 314" stroke-dashoffset="-238.6"></circle>
+                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#FCD34D" stroke-width="12" stroke-dasharray="37.7 314" stroke-dashoffset="-238.6"></circle>
                   <!-- Cash 8% -->
-                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#334155" stroke-width="12" stroke-dasharray="25.1 314" stroke-dashoffset="-276.3"></circle>
+                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#785A28" stroke-width="12" stroke-dasharray="25.1 314" stroke-dashoffset="-276.3"></circle>
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
                   <span class="text-[9px] font-mono text-obsidian-textSecondary uppercase tracking-widest">TOTAL</span>

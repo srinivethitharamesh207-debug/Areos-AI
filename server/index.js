@@ -18,7 +18,22 @@ import {
   getKaggleDatasetsSummary,
   getKaggleSentimentSummary,
   searchSymbolsMetadata,
-  getPersistedQuotes
+  getPersistedQuotes,
+  DEFAULT_VENTURE_DEALS,
+  getVentureDealsFromMongo,
+  getVentureDealBySymbol,
+  addVentureDealToMongo,
+  saveStartupMemoToMongo,
+  getStartupMemoFromMongo,
+  saveMemoryFact,
+  recallMemoryFacts,
+  deleteMemoryFact,
+  createTaskInMongo,
+  listTasksFromMongo,
+  completeTaskInMongo,
+  upsertConversationInMongo,
+  listConversationsFromMongo,
+  manageWatchlistInMongo
 } from './db/mongo.js';
 
 dotenv.config();
@@ -34,7 +49,7 @@ app.use(express.json({ limit: '25mb' }));
 
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.sendStatus(200);
   next();
@@ -1041,6 +1056,29 @@ app.post('/api/chat', async (req, res) => {
     lastContent.parts[0].text = `[Detected Intent: ${intentObj.intent}, Extracted Tickers: ${entities.tickers.join(', ')}]\n\n${lastContent.parts[0].text}`;
   }
 
+  // Inject persisted personal memory & open tasks context for JARVIS continuity
+  let dynamicSystemInstruction = SYSTEM_INSTRUCTION;
+  if (isMongoConfigured()) {
+    try {
+      const [memories, openTasks] = await Promise.all([
+        recallMemoryFacts('', 8),
+        listTasksFromMongo('open')
+      ]);
+      const extraLines = [];
+      if (memories.length > 0) {
+        extraLines.push('SAVED USER MEMORY:\n' + memories.map((m) => `- [${m.category}] ${m.key}: ${m.fact}`).join('\n'));
+      }
+      if (openTasks.length > 0) {
+        extraLines.push('OPEN USER TASKS:\n' + openTasks.slice(0, 6).map((t) => `- (${t.priority}) ${t.title}${t.dueDate ? ` [Due: ${t.dueDate}]` : ''}`).join('\n'));
+      }
+      if (extraLines.length > 0) {
+        dynamicSystemInstruction = `${SYSTEM_INSTRUCTION}\n\n${extraLines.join('\n\n')}`;
+      }
+    } catch (memErr) {
+      console.warn('[POST /api/chat] Memory recall skipped:', memErr.message);
+    }
+  }
+
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:streamGenerateContent?alt=sse&key=${apiKey}`;
 
   let iterations = 0;
@@ -1055,7 +1093,7 @@ app.post('/api/chat', async (req, res) => {
 
       const requestBody = {
         contents,
-        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+        systemInstruction: { parts: [{ text: dynamicSystemInstruction }] },
         tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
         generationConfig: { temperature: 0.6 }
       };
@@ -1233,6 +1271,187 @@ app.post('/api/chat', async (req, res) => {
         }
       }
     }
+  }
+});
+
+// ==================== ASSISTANT MEMORY, TASKS, CONVERSATIONS, STARTUPS & WATCHLIST ====================
+
+app.get('/api/assistant/memory', async (req, res) => {
+  try {
+    const q = String(req.query.q || '');
+    const memories = isMongoConfigured() ? await recallMemoryFacts(q, 50) : [];
+    res.json({ memories, count: memories.length, source: isMongoConfigured() ? 'mongodb' : 'none' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/assistant/memory', async (req, res) => {
+  try {
+    if (!isMongoConfigured()) return res.status(503).json({ error: 'MongoDB is not configured.' });
+    const { key, fact, category } = req.body || {};
+    if (!fact) return res.status(400).json({ error: 'Field "fact" is required.' });
+    const memory = await saveMemoryFact({ key, fact, category });
+    res.json({ status: 'saved', memory });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/assistant/memory/:id', async (req, res) => {
+  try {
+    if (!isMongoConfigured()) return res.status(503).json({ error: 'MongoDB is not configured.' });
+    const deleted = await deleteMemoryFact(req.params.id);
+    res.json({ deleted });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/assistant/tasks', async (req, res) => {
+  try {
+    const status = String(req.query.status || 'open');
+    const tasks = isMongoConfigured() ? await listTasksFromMongo(status) : [];
+    res.json({ tasks, count: tasks.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/assistant/tasks', async (req, res) => {
+  try {
+    if (!isMongoConfigured()) return res.status(503).json({ error: 'MongoDB is not configured.' });
+    const { title, dueDate, priority, category } = req.body || {};
+    if (!title) return res.status(400).json({ error: 'Field "title" is required.' });
+    const task = await createTaskInMongo({ title, dueDate, priority, category });
+    res.json({ status: 'created', task });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.patch('/api/assistant/tasks/:id/complete', async (req, res) => {
+  try {
+    if (!isMongoConfigured()) return res.status(503).json({ error: 'MongoDB is not configured.' });
+    const task = await completeTaskInMongo(req.params.id);
+    if (!task) return res.status(404).json({ error: 'Task not found.' });
+    res.json({ status: 'completed', task });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/assistant/conversations', async (req, res) => {
+  try {
+    const conversations = isMongoConfigured() ? await listConversationsFromMongo(30) : [];
+    res.json({ conversations, count: conversations.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/assistant/conversations', async (req, res) => {
+  try {
+    if (!isMongoConfigured()) return res.status(503).json({ error: 'MongoDB is not configured.' });
+    const conv = req.body;
+    if (!conv || !conv.id) return res.status(400).json({ error: 'Conversation id is required.' });
+    const saved = await upsertConversationInMongo(conv);
+    res.json({ status: 'saved', conversation: saved });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/startups', async (req, res) => {
+  try {
+    const deals = isMongoConfigured() ? await getVentureDealsFromMongo(DEFAULT_VENTURE_DEALS) : DEFAULT_VENTURE_DEALS;
+    res.json({ deals, count: deals.length, source: isMongoConfigured() ? 'mongodb' : 'defaults' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/startups', async (req, res) => {
+  try {
+    if (!isMongoConfigured()) return res.status(503).json({ error: 'MongoDB is not configured.' });
+    const body = req.body || {};
+    if (!body.name) return res.status(400).json({ error: 'Startup name is required.' });
+    const deal = await addVentureDealToMongo(body);
+    res.json({ status: 'saved', deal });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/startups/:symbol/diligence', async (req, res) => {
+  try {
+    const sym = req.params.symbol;
+    const deal = isMongoConfigured()
+      ? await getVentureDealBySymbol(sym)
+      : DEFAULT_VENTURE_DEALS.find((d) => d.symbol.toLowerCase() === sym.toLowerCase());
+    if (!deal) return res.status(404).json({ error: `Startup deal "${sym}" not found.` });
+    const memo = await mlClient.computeStartupDiligence(deal);
+    if (isMongoConfigured()) {
+      await saveStartupMemoToMongo(deal.symbol, memo);
+    }
+    res.json({ status: 'completed', deal, memo, source: isMongoConfigured() ? 'mongodb+python-ml' : 'python-ml' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/startups/:symbol/memo', async (req, res) => {
+  try {
+    if (!isMongoConfigured()) return res.status(503).json({ error: 'MongoDB is not configured.' });
+    const memo = await getStartupMemoFromMongo(req.params.symbol);
+    if (!memo) return res.status(404).json({ error: 'No persisted diligence memo found yet.' });
+    res.json({ memo });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/watchlist', async (req, res) => {
+  try {
+    if (!isMongoConfigured()) {
+      return res.status(503).json({ error: 'MongoDB is not configured for watchlist persistence.' });
+    }
+    const wl = await manageWatchlistInMongo({ action: 'list' });
+    const symbols = wl.watchlist.map((w) => w.symbol);
+    let quoteEntries = [];
+    if (symbols.length > 0) {
+      const quoteRes = await marketData.getQuotes(symbols);
+      const rawQuotes = quoteRes?.quotes ?? quoteRes;
+      if (Array.isArray(rawQuotes)) {
+        quoteEntries = rawQuotes.map((q) => [String(q.symbol).toUpperCase(), q]);
+      } else if (rawQuotes && typeof rawQuotes === 'object') {
+        quoteEntries = Object.entries(rawQuotes).map(([k, q]) => [String(q?.symbol || k).toUpperCase(), q]);
+      }
+    }
+    const quoteMap = new Map(quoteEntries);
+    const items = wl.watchlist.map((w) => {
+      const q = quoteMap.get(String(w.symbol).toUpperCase());
+      const pct = Number(q?.changePercent ?? q?.changePct ?? 0);
+      return {
+        ...w,
+        price: q ? `$${Number(q.price || q.regularMarketPrice || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '--',
+        change: q ? `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%` : '0.00%',
+        isPositive: q ? pct >= 0 : true
+      };
+    });
+    res.json({ items, count: items.length, source: 'mongodb+yahoo' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/watchlist', async (req, res) => {
+  try {
+    if (!isMongoConfigured()) return res.status(503).json({ error: 'MongoDB is not configured.' });
+    const result = await manageWatchlistInMongo(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

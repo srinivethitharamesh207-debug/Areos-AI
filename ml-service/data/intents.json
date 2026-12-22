@@ -274,5 +274,44 @@
     "calculate max pain price for expiration",
     "options volatility smile breakdown",
     "bull call spread risk reward profile"
+  ],
+  "general_knowledge": [
+    "write a python script to sort a dictionary by value",
+    "explain async await in javascript with an example",
+    "debug my react useeffect infinite loop",
+    "help me draft a crisp project architecture doc",
+    "brainstorm 5 names for an AI developer tool",
+    "compare rest api vs graphql vs grpc",
+    "how do transformers and attention mechanisms work",
+    "summarize the tradeoffs between postgres and mongodb"
+  ],
+  "task_reminder": [
+    "add a task to review nvidia earnings tomorrow",
+    "remind me to check seed deals on Friday",
+    "what tasks do I have pending",
+    "show my open reminders and to-do items",
+    "mark the portfolio rebalance task complete"
+  ],
+  "memory_save": [
+    "remember that my target cash reserve is 15 percent",
+    "save this preference keep semiconductor exposure under 25 percent",
+    "remember I prefer series a AI infrastructure startups"
+  ],
+  "memory_recall": [
+    "what preferences did I ask you to remember",
+    "recall my investment thesis and notes",
+    "what do you remember about my portfolio constraints"
+  ],
+  "startup_diligence": [
+    "run deep diligence on NeuralQuant",
+    "evaluate QubitFlow financials and runway",
+    "give me a venture investment memo for SynthBio AI",
+    "calculate burn multiple and ltvcac for OrbitalFlow",
+    "score my new startup deal on runway and moat"
+  ],
+  "watchlist_manage": [
+    "add MSFT to my watchlist",
+    "remove TSLA from my watchlist",
+    "show assets on my watchlist"
   ]
 }

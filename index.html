@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-[#05070A]">
+<html lang="en" class="h-full bg-[#030304]">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -38,25 +38,33 @@
           },
           colors: {
             obsidian: {
-              bg: '#080B10',
-              sidebar: '#0D1117',
-              card: '#11161D',
-              hover: '#161D26',
-              border: '#202A35',
-              cyan: '#22D3EE',
-              brightCyan: '#67E8F9',
-              aiPurple: '#A78BFA',
+              bg: '#030304',
+              sidebar: '#0A0805',
+              card: '#110D08',
+              hover: '#19130B',
+              border: '#2E2212',
+              cyan: '#FFB020',
+              brightCyan: '#FCD34D',
+              aiPurple: '#FF6A00',
               positive: '#34D399',
               negative: '#FB7185',
-              warning: '#FBBF24',
-              textPrimary: '#F8FAFC',
-              textSecondary: '#94A3B8',
+              warning: '#F59E0B',
+              textPrimary: '#FAF5EB',
+              textSecondary: '#A3957E',
             }
           },
           keyframes: {
             fadeIn: {
               '0%': { opacity: '0', transform: 'translateY(4px)' },
               '100%': { opacity: '1', transform: 'translateY(0)' },
+            },
+            jarvisSpin: {
+              '0%': { transform: 'rotate(0deg)' },
+              '100%': { transform: 'rotate(360deg)' },
+            },
+            jarvisSpinReverse: {
+              '0%': { transform: 'rotate(360deg)' },
+              '100%': { transform: 'rotate(0deg)' },
             }
           },
           animation: {
@@ -74,14 +82,36 @@
       height: 4px;
     }
     ::-webkit-scrollbar-track {
-      background: #080B10;
+      background: #030304;
     }
     ::-webkit-scrollbar-thumb {
-      background: #202A35;
+      background: #2E2212;
       border-radius: 4px;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: #334155;
+      background: #523A1C;
+    }
+
+    /* JARVIS Holographic Amber HUD Utilities */
+    @keyframes jarvisSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes jarvisSpinReverse {
+      0% { transform: rotate(360deg); }
+      100% { transform: rotate(0deg); }
+    }
+    .jarvis-card {
+      background: linear-gradient(180deg, rgba(22, 16, 9, 0.92) 0%, rgba(12, 9, 5, 0.96) 100%);
+      border: 1px solid rgba(255, 176, 32, 0.22);
+      box-shadow: 0 0 28px rgba(255, 140, 0, 0.06), inset 0 1px 0 rgba(252, 211, 77, 0.08);
+    }
+    .jarvis-reticle {
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(255, 176, 32, 0.09) 0%, transparent 60%),
+        linear-gradient(to right, rgba(255, 176, 32, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 176, 32, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 44px 44px, 44px 44px;
     }
 
     /* Hide scrollbars for pill chips */
@@ -116,13 +146,13 @@
     <div id="desktopSidebarContainer" class="flex-shrink-0 z-30 hidden md:flex h-full"></div>
 
     <!-- 2. MAIN APPLICATION CONTENT COLUMN -->
-    <div class="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative bg-[#07090E]">
+    <div class="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative bg-[#060503]">
       
       <!-- TOP LANDSCAPE HEADER -->
       <div id="appHeaderContainer" class="flex-shrink-0 z-20"></div>
 
       <!-- SCROLLABLE PAGE CONTAINER -->
-      <main id="pageScrollContainer" class="flex-1 overflow-y-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 bg-[#07090E] relative min-h-0">
+      <main id="pageScrollContainer" class="flex-1 overflow-y-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 bg-[#060503] jarvis-reticle relative min-h-0">
         <div id="pageContent" class="min-h-full max-w-7xl mx-auto"></div>
       </main>
 

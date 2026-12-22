@@ -198,11 +198,11 @@ export const PortfolioPage = {
             <div class="flex flex-col items-center py-2 space-y-4">
               <div class="relative w-40 h-40 flex items-center justify-center flex-shrink-0">
                 <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#161D26" stroke-width="12"></circle>
-                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#22D3EE" stroke-width="12" stroke-dasharray="169.5 314" stroke-dashoffset="0"></circle>
-                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#A78BFA" stroke-width="12" stroke-dasharray="69.1 314" stroke-dashoffset="-169.5"></circle>
-                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#64748B" stroke-width="12" stroke-dasharray="37.7 314" stroke-dashoffset="-238.6"></circle>
-                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#334155" stroke-width="12" stroke-dasharray="25.1 314" stroke-dashoffset="-276.3"></circle>
+                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#19130B" stroke-width="12"></circle>
+                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#FFB020" stroke-width="12" stroke-dasharray="169.5 314" stroke-dashoffset="0"></circle>
+                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#FF6A00" stroke-width="12" stroke-dasharray="69.1 314" stroke-dashoffset="-169.5"></circle>
+                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#FCD34D" stroke-width="12" stroke-dasharray="37.7 314" stroke-dashoffset="-238.6"></circle>
+                  <circle cx="50" cy="50" r="38" fill="transparent" stroke="#785A28" stroke-width="12" stroke-dasharray="25.1 314" stroke-dashoffset="-276.3"></circle>
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
                   <span class="text-[9px] font-mono text-obsidian-textSecondary uppercase tracking-widest">TOTAL</span>

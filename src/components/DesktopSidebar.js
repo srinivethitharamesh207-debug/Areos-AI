@@ -1,4 +1,5 @@
 // src/components/DesktopSidebar.js – Institutional Landscape Web Navigation Sidebar
+import { JarvisCore } from './JarvisCore.js';
 
 export const DesktopSidebar = {
   currentPath: '/overview',
@@ -24,19 +25,13 @@ export const DesktopSidebar = {
       <div class="p-5 border-b border-obsidian-border/70 flex flex-col space-y-3">
         <div class="flex items-center justify-between">
           <a href="/overview" data-link class="flex items-center space-x-3 group">
-            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-obsidian-cyan/20 to-obsidian-aiPurple/30 border border-obsidian-cyan/40 flex items-center justify-center shadow-[0_0_15px_rgba(34,211,238,0.25)] group-hover:scale-105 transition-transform">
-              <svg class="w-5 h-5 text-obsidian-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="12 2 2 7 12 12 22 7 12 2" />
-                <polyline points="2 17 12 22 22 17" />
-                <polyline points="2 12 12 17 22 12" />
-              </svg>
-            </div>
+            ${JarvisCore.renderMini()}
             <div>
               <div class="text-sm font-bold tracking-tight text-obsidian-textPrimary font-sans flex items-center space-x-1.5">
                 <span>Areos AI</span>
-                <span class="text-[9px] font-mono font-semibold px-1.5 py-0.2 rounded bg-obsidian-card text-obsidian-cyan border border-obsidian-border">PRO</span>
+                <span class="text-[9px] font-mono font-semibold px-1.5 py-0.2 rounded bg-obsidian-card text-obsidian-cyan border border-obsidian-cyan/30">HUD</span>
               </div>
-              <p class="text-[10px] text-obsidian-textSecondary font-mono">Market Intelligence Terminal</p>
+              <p class="text-[10px] text-obsidian-textSecondary font-mono">Personal & Quant Assistant</p>
             </div>
           </a>
         </div>
@@ -67,11 +62,11 @@ export const DesktopSidebar = {
 
           if (isActive) {
             if (isAI) {
-              btnClass = 'bg-gradient-to-r from-obsidian-aiPurple/20 to-obsidian-cyan/15 text-obsidian-textPrimary border border-obsidian-aiPurple/40 shadow-[0_0_12px_rgba(167,139,250,0.25)]';
-              iconClass = 'ph-fill ph-sparkle text-obsidian-aiPurple';
+              btnClass = 'bg-gradient-to-r from-obsidian-cyan/20 to-obsidian-aiPurple/20 text-obsidian-textPrimary border border-obsidian-cyan/45 shadow-[0_0_14px_rgba(255,176,32,0.25)]';
+              iconClass = 'ph-fill ph-sparkle text-obsidian-cyan';
               textClass = 'font-semibold text-obsidian-textPrimary';
             } else {
-              btnClass = 'bg-obsidian-card text-obsidian-textPrimary border border-obsidian-cyan/30 shadow-[0_0_10px_rgba(34,211,238,0.15)]';
+              btnClass = 'bg-obsidian-card text-obsidian-textPrimary border border-obsidian-cyan/35 shadow-[0_0_10px_rgba(255,176,32,0.15)]';
               iconClass = `ph-fill ${item.icon} text-obsidian-cyan`;
               textClass = 'font-semibold text-obsidian-textPrimary';
             }

@@ -98,23 +98,53 @@ async function main() {
   const hhiVal = await page.locator('#hhiValue10k').innerText();
   console.log('   /analytics verified:', { metricVol, metricSharpe, hhiVal });
 
-  // 6. Startups & Watchlist Pages
+  // 6. Startups (MongoDB + ML Diligence Modal) & Watchlist (MongoDB + Yahoo Quotes) Pages
   console.log('6. Checking /startups and /watchlist DOM...');
   await page.goto(`${BASE_URL}/startups`, { waitUntil: 'networkidle' });
-  assert.ok((await page.locator('#pageContent').innerText()).length > 100);
+  await page.waitForFunction(
+    () => (document.querySelectorAll('.startup-item-row').length >= 12),
+    { timeout: 12000 }
+  );
+  await page.locator('.startup-item-row[data-symbol="NQ"]').click();
+  await page.waitForFunction(
+    () => (document.getElementById('memoBody')?.innerText || '').includes('RUNWAY'),
+    { timeout: 12000 }
+  );
+  await page.locator('#btnCloseMemoModal').click();
+
   await page.goto(`${BASE_URL}/watchlist`, { waitUntil: 'networkidle' });
-  assert.ok((await page.locator('#pageContent').innerText()).length > 100);
+  await page.waitForFunction(
+    () => (document.querySelectorAll('.watchlist-item-row').length >= 5),
+    { timeout: 12000 }
+  );
   console.log('   /startups and /watchlist verified.');
 
-  // 7. AI Intelligence Live Gemini + MongoDB Chat
-  console.log('7. Checking /ai-intelligence live chat DOM...');
+  // 7. AI Intelligence Dual-Mode (General + Stocks) & Amber-Gold HUD Screenshot
+  console.log('7. Checking /ai-intelligence Amber-Gold HUD & Dual-Mode live chat DOM...');
   await page.goto(`${BASE_URL}/ai-intelligence`, { waitUntil: 'networkidle' });
+  const hasJarvisOrb = (await page.locator('[data-jarvis-state]').count()) > 0;
+  assert.ok(hasJarvisOrb, 'JarvisCore orb must render on /ai-intelligence welcome view');
+  assert.ok((await page.locator('#btnToggleVoiceReply').count()) === 1, 'Voice reply toggle must render');
+  await page.screenshot({ path: 'C:/Users/srini/.gemini/antigravity/brain/3e49439d-35be-49ff-99b8-f85ecce3f8de/jarvis_hud_live.png' });
+
+  // 7a. Non-financial general question (no forced finance pivot)
+  await page.fill('#aiPromptInput', 'What is the time complexity of binary search? Answer in one sentence.');
+  await page.locator('#aiPromptInput').press('Enter');
+  await page.waitForFunction(
+    () => {
+      const txt = document.getElementById('aiScrollArea')?.innerText || '';
+      return /log/i.test(txt) && txt.length > 80;
+    },
+    { timeout: 25000 }
+  );
+
+  // 7b. Live financial quote question
   await page.fill('#aiPromptInput', 'Briefly summarize NVDA live quote in one sentence.');
   await page.locator('#aiPromptInput').press('Enter');
   await page.waitForFunction(
     () => {
       const txt = document.getElementById('aiScrollArea')?.innerText || '';
-      return txt.includes('NVDA') && !txt.includes('Thinking') && txt.length > 120;
+      return txt.includes('NVDA') && /\$?\d{2,4}/.test(txt) && txt.length > 180;
     },
     { timeout: 25000 }
   );
@@ -126,7 +156,7 @@ async function main() {
     !chatText.includes('is offline'),
     `Chat did not complete cleanly with live Gemini: ${chatText.slice(-300)}`
   );
-  console.log('   /ai-intelligence verified (live Gemini response rendered, no fallback notice).');
+  console.log('   /ai-intelligence verified (Amber-Gold HUD + dual-mode Gemini + live NVDA tool call, no fallback notice).');
 
   assert.equal(consoleErrors.length, 0, `Console errors detected: ${JSON.stringify(consoleErrors)}`);
   assert.equal(apiFailures.length, 0, `API failures detected: ${JSON.stringify(apiFailures)}`);

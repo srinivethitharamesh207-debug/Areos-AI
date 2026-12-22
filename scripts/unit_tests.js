@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extractEntities } from '../server/nlp/regex.js';
 import * as marketData from '../server/marketData.js';
-import { classifyIntent, computeLocalMultiAssetRisk, runMonteCarlo, optimizePortfolio, runQuantumBenchmark } from '../server/mlClient.js';
+import { classifyIntent, computeLocalMultiAssetRisk, runMonteCarlo, optimizePortfolio, runQuantumBenchmark, computeStartupDiligence } from '../server/mlClient.js';
 import { DeterministicFixtureAdapter, MarketDataAdapter } from '../server/adapters/marketDataAdapter.js';
-import { executeTool } from '../server/tools.js';
+import { TOOL_DECLARATIONS, executeTool } from '../server/tools.js';
+import { SYSTEM_INSTRUCTION } from '../server/systemPrompt.js';
 
 // --- TASK 1 & REGEX TESTS ---
 test('Regex: extract single ticker and timeframe', () => {
@@ -430,6 +431,32 @@ test('Quantum Benchmark: tools optimize_portfolio remains strictly classical def
   assert.equal(toolResult.qubitCount, undefined);
   assert.equal(toolResult.optimalBitstring, undefined);
   assert.ok(toolResult.provenance === 'scipy-slsqp' || toolResult.provenance === 'deterministic-feasible-projection' || toolResult.solverStatus);
+});
+
+// --- PHASE 6: JARVIS DUAL-MODE ASSISTANT TESTS ---
+test('JARVIS Dual-Mode: prompt & tools support general assistant + memory + startup diligence', async () => {
+  assert.ok(SYSTEM_INSTRUCTION.includes('GENERAL ASSISTANT MODE'));
+  assert.ok(SYSTEM_INSTRUCTION.includes('NEVER force general conversations back to finance'));
+
+  const names = TOOL_DECLARATIONS.map((t) => t.name);
+  for (const requiredTool of ['remember_fact', 'recall_memory', 'create_task', 'list_tasks', 'complete_task', 'add_startup_deal', 'diligence_startup', 'manage_watchlist', 'update_portfolio_holding']) {
+    assert.ok(names.includes(requiredTool), `Missing expected JARVIS tool: ${requiredTool}`);
+  }
+
+  const diligence = await computeStartupDiligence({
+    symbol: 'NQ',
+    name: 'NeuroQubits',
+    stage: 'Series A',
+    arr: 3200000,
+    arrGrowthPct: 165,
+    burnMonthly: 210000,
+    cashOnHand: 4200000,
+    score: 94,
+    risk: 'Moderate'
+  });
+  assert.ok(diligence.runwayMonths >= 19.9 && diligence.runwayMonths <= 20.1);
+  assert.ok(diligence.burnMultiple > 0);
+  assert.ok(diligence.diligenceScore >= 80);
 });
 
 

@@ -31,7 +31,7 @@ export const BottomTabBar = {
 
       <!-- 3. AI Tab (Center, Purple Accent) -->
       <a href="/ai-intelligence" data-link data-path="/ai-intelligence" class="tab-btn flex flex-col items-center justify-center flex-1 h-full py-1 text-center group active:scale-95 transition-all relative">
-        <div class="w-10 h-10 -mt-3 rounded-full bg-gradient-to-tr from-obsidian-aiPurple/20 to-obsidian-cyan/20 border border-obsidian-aiPurple/40 flex items-center justify-center shadow-[0_0_12px_rgba(167,139,250,0.35)] group-hover:shadow-[0_0_16px_rgba(167,139,250,0.5)] transition-all">
+        <div class="w-10 h-10 -mt-3 rounded-full bg-gradient-to-tr from-obsidian-cyan/25 to-obsidian-aiPurple/25 border border-obsidian-cyan/50 flex items-center justify-center shadow-[0_0_14px_rgba(255,176,32,0.35)] group-hover:shadow-[0_0_18px_rgba(255,176,32,0.55)] transition-all">
           <i class="${isAI ? 'ph-fill ph-sparkle text-obsidian-aiPurple' : 'ph ph-sparkle text-obsidian-aiPurple'} text-2xl"></i>
         </div>
         <span class="text-[10px] mt-0.5 font-semibold text-obsidian-aiPurple">AI</span>

@@ -88,7 +88,7 @@ class Router {
       if (isAI) {
         scrollContainer.className = 'flex-1 overflow-hidden p-0 bg-obsidian-bg relative min-h-0 flex flex-col';
       } else {
-        scrollContainer.className = 'flex-1 overflow-y-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 bg-[#07090E] relative min-h-0';
+        scrollContainer.className = 'flex-1 overflow-y-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 bg-[#060503] jarvis-reticle relative min-h-0';
       }
     }
 

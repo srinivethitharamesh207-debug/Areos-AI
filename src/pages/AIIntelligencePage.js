@@ -4,6 +4,7 @@
 import { parseMarkdown } from '../utils/markdown.js';
 import { sendMessage } from '../services/chatService.js';
 import { Toast } from '../components/Toast.js';
+import { JarvisCore } from '../components/JarvisCore.js';
 import { apiUrl } from '../utils/api.js';
 
 const STORAGE_CONVERSATIONS_KEY = 'areos_ai_conversations_v3';
@@ -20,6 +21,8 @@ export const AIIntelligencePage = {
   historyFilter: '',
   recognition: null,
   isRecordingVoice: false,
+  voiceReplyEnabled: typeof localStorage !== 'undefined' && localStorage.getItem('areos_voice_reply') === 'true',
+  isSpeakingVoice: false,
 
   // Generate unique conversation ID
   generateId() {
@@ -67,7 +70,7 @@ export const AIIntelligencePage = {
     }
   },
 
-  // Save to localStorage
+  // Save to localStorage + sync to MongoDB
   saveConversations() {
     try {
       localStorage.setItem(STORAGE_CONVERSATIONS_KEY, JSON.stringify(this.conversations));
@@ -76,6 +79,117 @@ export const AIIntelligencePage = {
       }
     } catch (e) {
       console.warn('Could not save conversations to localStorage:', e);
+    }
+    const active = this.conversations.find(c => c.id === this.activeConversationId);
+    if (active && active.messages && active.messages.length > 0) {
+      this.syncConversationToMongo(active);
+    }
+  },
+
+  async syncConversationToMongo(conv) {
+    try {
+      await fetch(apiUrl('/api/assistant/conversations'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: conv.id,
+          title: conv.title,
+          createdAt: conv.createdAt,
+          updatedAt: conv.updatedAt,
+          messages: (conv.messages || []).slice(-40)
+        })
+      });
+    } catch {
+      // Ignore transient network errors when offline
+    }
+  },
+
+  async hydrateConversationsFromMongo() {
+    try {
+      const res = await fetch(apiUrl('/api/assistant/conversations'));
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!Array.isArray(data.conversations) || data.conversations.length === 0) return;
+      const byId = new Map(this.conversations.map(c => [c.id, c]));
+      let merged = false;
+      data.conversations.forEach(remote => {
+        if (!remote || !remote.id) return;
+        const local = byId.get(remote.id);
+        if (!local || (remote.updatedAt || 0) > (local.updatedAt || 0)) {
+          byId.set(remote.id, remote);
+          merged = true;
+        }
+      });
+      if (merged) {
+        this.conversations = Array.from(byId.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        localStorage.setItem(STORAGE_CONVERSATIONS_KEY, JSON.stringify(this.conversations));
+        this.renderActiveView();
+      }
+    } catch {
+      // Offline or DB not active yet
+    }
+  },
+
+  stripMarkdownForSpeech(text) {
+    return String(text || '')
+      .replace(/```[\s\S]*?```/g, ' Code block omitted. ')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1')
+      .replace(/[#*_~>|]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  },
+
+  speakResponse(text) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const clean = this.stripMarkdownForSpeech(text);
+    if (!clean) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(clean.slice(0, 1200));
+      utterance.rate = 1.04;
+      utterance.pitch = 0.96;
+      utterance.onstart = () => {
+        this.isSpeakingVoice = true;
+        this.updateVoiceReplyButton();
+      };
+      utterance.onend = () => {
+        this.isSpeakingVoice = false;
+        this.updateVoiceReplyButton();
+      };
+      utterance.onerror = () => {
+        this.isSpeakingVoice = false;
+        this.updateVoiceReplyButton();
+      };
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      this.isSpeakingVoice = false;
+    }
+  },
+
+  stopSpeaking() {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+    this.isSpeakingVoice = false;
+    this.updateVoiceReplyButton();
+  },
+
+  updateVoiceReplyButton() {
+    const btn = document.getElementById('btnToggleVoiceReply');
+    if (!btn) return;
+    if (this.isSpeakingVoice) {
+      btn.className = 'min-h-[38px] px-2.5 rounded-xl bg-obsidian-aiPurple/20 border border-obsidian-aiPurple text-obsidian-brightCyan text-xs font-mono flex items-center space-x-1.5 animate-pulse active:scale-95 transition-all';
+      btn.innerHTML = '<i class="ph-fill ph-speaker-high text-base"></i><span class="hidden sm:inline">Speaking</span>';
+      btn.title = 'Click to stop speaking';
+    } else if (this.voiceReplyEnabled) {
+      btn.className = 'min-h-[38px] px-2.5 rounded-xl bg-obsidian-cyan/15 border border-obsidian-cyan/50 text-obsidian-cyan text-xs font-mono flex items-center space-x-1.5 active:scale-95 transition-all';
+      btn.innerHTML = '<i class="ph-fill ph-speaker-high text-base"></i><span class="hidden sm:inline">Voice On</span>';
+      btn.title = 'Auto voice replies enabled (click to mute)';
+    } else {
+      btn.className = 'min-h-[38px] px-2.5 rounded-xl bg-obsidian-card border border-obsidian-border text-obsidian-textSecondary hover:text-obsidian-textPrimary hover:border-obsidian-cyan/40 text-xs font-mono flex items-center space-x-1.5 active:scale-95 transition-all';
+      btn.innerHTML = '<i class="ph ph-speaker-slash text-base"></i><span class="hidden sm:inline">Voice Off</span>';
+      btn.title = 'Enable JARVIS spoken replies';
     }
   },
 
@@ -190,11 +304,17 @@ export const AIIntelligencePage = {
           </button>
         </div>
 
-        <!-- Right: New Chat Button (Prominently Enabled) -->
-        <button id="btnPageNewChat" data-action="new-chat" class="min-h-[38px] px-3 rounded-xl bg-obsidian-card border border-obsidian-aiPurple/50 text-obsidian-textPrimary hover:border-obsidian-cyan hover:bg-obsidian-hover text-xs font-sans flex items-center space-x-1.5 shadow-[0_0_12px_rgba(167,139,250,0.15)] active:scale-95 transition-all" title="Start a fresh chat">
-          <i class="ph-bold ph-plus text-sm text-obsidian-aiPurple"></i>
-          <span class="font-semibold text-xs text-obsidian-textPrimary">New Chat</span>
-        </button>
+        <!-- Right: Voice Reply Toggle + New Chat Button -->
+        <div class="flex items-center space-x-2">
+          <button id="btnToggleVoiceReply" class="min-h-[38px] px-2.5 rounded-xl bg-obsidian-card border border-obsidian-border text-obsidian-textSecondary hover:text-obsidian-textPrimary hover:border-obsidian-cyan/40 text-xs font-mono flex items-center space-x-1.5 active:scale-95 transition-all" title="Toggle spoken replies">
+            <i class="ph ${this.voiceReplyEnabled ? 'ph-fill ph-speaker-high text-obsidian-cyan' : 'ph ph-speaker-slash'} text-base"></i>
+            <span class="hidden sm:inline">${this.voiceReplyEnabled ? 'Voice On' : 'Voice Off'}</span>
+          </button>
+          <button id="btnPageNewChat" data-action="new-chat" class="min-h-[38px] px-3 rounded-xl bg-obsidian-card border border-obsidian-cyan/50 text-obsidian-textPrimary hover:border-obsidian-brightCyan hover:bg-obsidian-hover text-xs font-sans flex items-center space-x-1.5 shadow-[0_0_14px_rgba(255,176,32,0.18)] active:scale-95 transition-all" title="Start a fresh chat">
+            <i class="ph-bold ph-plus text-sm text-obsidian-cyan"></i>
+            <span class="font-semibold text-xs text-obsidian-textPrimary">New Chat</span>
+          </button>
+        </div>
       </div>
 
       <!-- Main Content Area: Chat Section OR Insights Section -->
@@ -225,13 +345,13 @@ export const AIIntelligencePage = {
               </div>
 
               <!-- Floating Card Input with Subtle Glow Border -->
-              <div class="relative bg-obsidian-card border border-obsidian-border rounded-2xl p-2.5 shadow-[0_4px_25px_rgba(0,0,0,0.5)] focus-within:border-obsidian-cyan/60 focus-within:shadow-[0_0_20px_rgba(34,211,238,0.15)] transition-all">
+              <div class="relative bg-obsidian-card border border-obsidian-border rounded-2xl p-2.5 shadow-[0_4px_25px_rgba(0,0,0,0.6)] focus-within:border-obsidian-cyan/60 focus-within:shadow-[0_0_20px_rgba(255,176,32,0.18)] transition-all">
                 
                 <!-- Auto-expanding Textarea -->
                 <textarea
                   id="aiPromptInput"
                   rows="1"
-                  placeholder="Ask about markets, portfolio risk, or startup screening..."
+                  placeholder="Ask Areos AI anything — coding, writing, research, or stocks & startups..."
                   class="w-full bg-transparent text-xs sm:text-sm text-obsidian-textPrimary placeholder-obsidian-textSecondary focus:outline-none resize-none font-sans leading-relaxed max-h-36"
                 ></textarea>
 
@@ -565,15 +685,15 @@ export const AIIntelligencePage = {
           <svg class="w-full h-full" viewBox="0 0 300 80" preserveAspectRatio="none">
             <defs>
               <linearGradient id="corridor95" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.25"/>
-                <stop offset="100%" stop-color="#22D3EE" stop-opacity="0.03"/>
+                <stop offset="0%" stop-color="#FFB020" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="#FF6A00" stop-opacity="0.03"/>
               </linearGradient>
             </defs>
             <polygon points="120,45 180,30 240,20 290,12 290,68 240,62 180,55 120,45" fill="url(#corridor95)"/>
-            <polyline points="10,60 40,55 70,58 95,48 120,45" fill="none" stroke="#64748B" stroke-width="2"/>
-            <polyline points="120,45 160,38 200,32 250,28 290,24" fill="none" stroke="#22D3EE" stroke-width="2.5" stroke-dasharray="4,2"/>
-            <circle cx="120" cy="45" r="3" fill="#64748B"/>
-            <circle cx="290" cy="24" r="3.5" fill="#22D3EE"/>
+            <polyline points="10,60 40,55 70,58 95,48 120,45" fill="none" stroke="#8E7B60" stroke-width="2"/>
+            <polyline points="120,45 160,38 200,32 250,28 290,24" fill="none" stroke="#FFB020" stroke-width="2.5" stroke-dasharray="4,2"/>
+            <circle cx="120" cy="45" r="3" fill="#8E7B60"/>
+            <circle cx="290" cy="24" r="3.5" fill="#FCD34D"/>
           </svg>
           <div class="absolute bottom-1 left-2 text-[9px] font-mono text-obsidian-textSecondary">Historical Candles (365d)</div>
           <div class="absolute top-1 right-2 text-[9px] font-mono text-obsidian-cyan font-bold">14d Target Forecast</div>
@@ -692,57 +812,67 @@ export const AIIntelligencePage = {
     const hasMessages = conv.messages && conv.messages.length > 0;
 
     if (!hasMessages) {
-      // CLAUDE HOME SCREEN STYLE WELCOME VIEW
+      // JARVIS HOLOGRAPHIC WELCOME VIEW
+      const orbState = this.isRecordingVoice ? 'listening' : this.isReplying ? 'thinking' : this.isSpeakingVoice ? 'streaming' : 'idle';
       scrollEl.innerHTML = `
       <div class="flex flex-col items-center justify-center min-h-[70vh] text-center px-2 py-6 select-none animate-fadeIn">
-        <!-- Glowing Sparkle Logo Mark -->
-        <div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-obsidian-cyan via-obsidian-brightCyan to-obsidian-aiPurple flex items-center justify-center shadow-[0_0_35px_rgba(34,211,238,0.4)] animate-pulse">
-          <i class="ph-fill ph-sparkle text-3xl sm:text-4xl text-black"></i>
-        </div>
+        ${JarvisCore.render(orbState, 'lg')}
 
         <!-- Greeting -->
-        <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-obsidian-textPrimary font-sans mt-5">
-          ${this.getGreeting()}
+        <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-obsidian-textPrimary font-sans mt-4">
+          ${this.getGreeting()}, Sir. Areos AI online.
         </h2>
 
         <!-- Subtitle -->
-        <p class="text-xs sm:text-sm text-obsidian-textSecondary mt-1.5 max-w-xs font-sans">
-          How can I help with your markets today?
+        <p class="text-xs sm:text-sm text-obsidian-textSecondary mt-1.5 max-w-md font-sans">
+          Dual-mode intelligence: everyday coding, reasoning &amp; tasks — or deep live stocks, portfolio quant &amp; startup diligence.
         </p>
 
         <!-- Active Data Source Selector Bar -->
-        <div class="mt-5 p-1 rounded-2xl bg-obsidian-card/90 border border-obsidian-border flex items-center justify-between w-full max-w-sm text-xs font-sans shadow-lg">
+        <div class="mt-5 p-1 rounded-2xl bg-obsidian-card/90 border border-obsidian-border flex items-center justify-between w-full max-w-md text-xs font-sans shadow-lg">
           <div class="flex items-center space-x-1.5 pl-2">
             <span class="w-2 h-2 rounded-full bg-obsidian-positive animate-pulse"></span>
-            <span class="font-mono text-[11px] text-obsidian-textSecondary">Source:</span>
-            <span class="font-mono text-[11px] text-obsidian-cyan font-semibold">Local Data & Cube.dev</span>
+            <span class="font-mono text-[11px] text-obsidian-textSecondary">HUD Link:</span>
+            <span class="font-mono text-[11px] text-obsidian-cyan font-semibold">MongoDB • Yahoo • ML • Cube.dev</span>
           </div>
           <button id="btnOpenCubeModal" class="btn-open-cube-modal px-2.5 py-1 rounded-xl bg-obsidian-aiPurple/15 border border-obsidian-aiPurple/30 text-obsidian-aiPurple hover:bg-obsidian-aiPurple/25 font-mono text-[11px] flex items-center space-x-1 active:scale-95 transition-all">
             <i class="ph ph-cube text-xs"></i>
-            <span>Import Cube.dev</span>
+            <span>Import Cube</span>
           </button>
         </div>
 
-        <!-- 4 Suggestion Chips (2x2 Grid) -->
-        <div class="grid grid-cols-2 gap-2.5 w-full max-w-sm mt-4">
-          <button class="ai-welcome-chip min-h-[64px] p-3 rounded-2xl bg-obsidian-card border border-obsidian-border hover:border-obsidian-cyan/50 hover:bg-obsidian-hover text-left flex flex-col justify-between active:scale-95 transition-all group" data-prompt="Run analysis from local portfolio dataset">
-            <i class="ph ph-database text-lg text-obsidian-cyan group-hover:scale-110 transition-transform"></i>
-            <span class="text-xs font-medium text-obsidian-textPrimary group-hover:text-obsidian-cyan leading-snug">Run from local portfolio dataset</span>
+        <!-- Dual-Mode Suggestion Chips (General + Stocks & Startups) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-md mt-4">
+          <button class="ai-welcome-chip min-h-[64px] p-3 rounded-2xl jarvis-card hover:border-obsidian-cyan/60 text-left flex flex-col justify-between active:scale-95 transition-all group" data-prompt="Explain event-driven vs thread-pool architectures with a concise Node.js example">
+            <div class="flex items-center justify-between w-full">
+              <i class="ph ph-code text-lg text-obsidian-brightCyan group-hover:scale-110 transition-transform"></i>
+              <span class="text-[9px] font-mono uppercase tracking-wider text-obsidian-textSecondary">General</span>
+            </div>
+            <span class="text-xs font-medium text-obsidian-textPrimary group-hover:text-obsidian-cyan leading-snug mt-1.5">Code, architecture &amp; system design help</span>
           </button>
 
-          <button class="ai-welcome-chip min-h-[64px] p-3 rounded-2xl bg-obsidian-card border border-obsidian-border hover:border-obsidian-cyan/50 hover:bg-obsidian-hover text-left flex flex-col justify-between active:scale-95 transition-all group" data-prompt="Import and query Cube.dev semantic layer for PortfolioMetrics">
-            <i class="ph ph-cube text-lg text-obsidian-aiPurple group-hover:scale-110 transition-transform"></i>
-            <span class="text-xs font-medium text-obsidian-textPrimary group-hover:text-obsidian-aiPurple leading-snug">Query Cube.dev semantic layer</span>
+          <button class="ai-welcome-chip min-h-[64px] p-3 rounded-2xl jarvis-card hover:border-obsidian-cyan/60 text-left flex flex-col justify-between active:scale-95 transition-all group" data-prompt="Remember my core rule: keep cash buffer above 15%, and list my current open tasks">
+            <div class="flex items-center justify-between w-full">
+              <i class="ph ph-brain text-lg text-obsidian-aiPurple group-hover:scale-110 transition-transform"></i>
+              <span class="text-[9px] font-mono uppercase tracking-wider text-obsidian-textSecondary">Memory &amp; Tasks</span>
+            </div>
+            <span class="text-xs font-medium text-obsidian-textPrimary group-hover:text-obsidian-brightCyan leading-snug mt-1.5">Save preferences &amp; manage tasks in DB</span>
           </button>
 
-          <button class="ai-welcome-chip min-h-[64px] p-3 rounded-2xl bg-obsidian-card border border-obsidian-border hover:border-obsidian-cyan/50 hover:bg-obsidian-hover text-left flex flex-col justify-between active:scale-95 transition-all group" data-prompt="Screen early-stage startups from local venture dataset">
-            <i class="ph ph-rocket-launch text-lg text-obsidian-cyan group-hover:scale-110 transition-transform"></i>
-            <span class="text-xs font-medium text-obsidian-textPrimary group-hover:text-obsidian-cyan leading-snug">Screen deals from local venture dataset</span>
+          <button class="ai-welcome-chip min-h-[64px] p-3 rounded-2xl jarvis-card hover:border-obsidian-cyan/60 text-left flex flex-col justify-between active:scale-95 transition-all group" data-prompt="Check live NVDA and BTC quotes and run risk analysis on my portfolio dataset">
+            <div class="flex items-center justify-between w-full">
+              <i class="ph ph-chart-line-up text-lg text-obsidian-cyan group-hover:scale-110 transition-transform"></i>
+              <span class="text-[9px] font-mono uppercase tracking-wider text-obsidian-textSecondary">Markets &amp; Quant</span>
+            </div>
+            <span class="text-xs font-medium text-obsidian-textPrimary group-hover:text-obsidian-cyan leading-snug mt-1.5">Live quotes, risk &amp; portfolio quant</span>
           </button>
 
-          <button class="ai-welcome-chip min-h-[64px] p-3 rounded-2xl bg-obsidian-card border border-obsidian-border hover:border-obsidian-cyan/50 hover:bg-obsidian-hover text-left flex flex-col justify-between active:scale-95 transition-all group" data-prompt="Analyze macroeconomic regimes and yield curves">
-            <i class="ph ph-chart-line-up text-lg text-obsidian-cyan group-hover:scale-110 transition-transform"></i>
-            <span class="text-xs font-medium text-obsidian-textPrimary group-hover:text-obsidian-cyan leading-snug">Macro regimes & yield curves</span>
+          <button class="ai-welcome-chip min-h-[64px] p-3 rounded-2xl jarvis-card hover:border-obsidian-cyan/60 text-left flex flex-col justify-between active:scale-95 transition-all group" data-prompt="Screen early-stage startups from MongoDB and run deep diligence on NeuralQuant">
+            <div class="flex items-center justify-between w-full">
+              <i class="ph ph-rocket-launch text-lg text-obsidian-aiPurple group-hover:scale-110 transition-transform"></i>
+              <span class="text-[9px] font-mono uppercase tracking-wider text-obsidian-textSecondary">Venture Deals</span>
+            </div>
+            <span class="text-xs font-medium text-obsidian-textPrimary group-hover:text-obsidian-brightCyan leading-snug mt-1.5">Screen deals &amp; startup diligence memo</span>
           </button>
         </div>
       </div>
@@ -794,11 +924,15 @@ export const AIIntelligencePage = {
               </div>
               ${this.renderRichVisualBlocks(m.content || '')}
 
-              <!-- Message Actions Row: Copy, ThumbsUp, ThumbsDown, Regenerate -->
+              <!-- Message Actions Row: Copy, Speak, ThumbsUp, ThumbsDown, Regenerate -->
               <div class="flex items-center space-x-3 mt-2.5 text-obsidian-textSecondary text-xs">
                 <button class="btn-msg-copy hover:text-obsidian-cyan flex items-center space-x-1 active:scale-95 transition-all" data-msg-idx="${idx}" title="Copy message">
                   <i class="ph ph-copy text-sm"></i>
                   <span class="text-[10px] font-mono">Copy</span>
+                </button>
+                <button class="btn-msg-speak hover:text-obsidian-cyan flex items-center space-x-1 active:scale-95 transition-all" data-msg-idx="${idx}" title="Read aloud">
+                  <i class="ph ph-speaker-high text-sm"></i>
+                  <span class="text-[10px] font-mono">Speak</span>
                 </button>
                 <button class="btn-msg-like hover:text-obsidian-cyan flex items-center space-x-1 active:scale-95 transition-all" data-msg-idx="${idx}" title="Good response">
                   <i class="ph ph-thumbs-up text-sm"></i>
@@ -1121,6 +1255,9 @@ export const AIIntelligencePage = {
       conv.updatedAt = Date.now();
       this.saveConversations();
       this.renderActiveView();
+      if (this.voiceReplyEnabled && conv.messages[aiMsgIdx] && conv.messages[aiMsgIdx].role === 'assistant' && conv.messages[aiMsgIdx].content) {
+        this.speakResponse(conv.messages[aiMsgIdx].content);
+      }
     }
   },
 
@@ -1234,6 +1371,22 @@ export const AIIntelligencePage = {
 
     this.loadConversations();
     this.renderActiveView();
+    this.updateVoiceReplyButton();
+    this.hydrateConversationsFromMongo();
+
+    const btnVoiceToggle = document.getElementById('btnToggleVoiceReply');
+    if (btnVoiceToggle) {
+      btnVoiceToggle.addEventListener('click', () => {
+        if (this.isSpeakingVoice) {
+          this.stopSpeaking();
+          return;
+        }
+        this.voiceReplyEnabled = !this.voiceReplyEnabled;
+        try { localStorage.setItem('areos_voice_reply', String(this.voiceReplyEnabled)); } catch {}
+        this.updateVoiceReplyButton();
+        Toast.show(this.voiceReplyEnabled ? 'JARVIS voice replies enabled.' : 'Voice replies muted.');
+      });
+    }
 
     const input = document.getElementById('aiPromptInput');
     const btnAction = document.getElementById('btnChatAction');
@@ -1469,7 +1622,7 @@ export const AIIntelligencePage = {
         return;
       }
 
-      // 4. Copy Message
+      // 4. Copy Message & Code Block Copy
       const copyBtn = e.target.closest('.btn-msg-copy');
       if (copyBtn) {
         const idx = parseInt(copyBtn.getAttribute('data-msg-idx'), 10);
@@ -1477,6 +1630,27 @@ export const AIIntelligencePage = {
         if (conv.messages[idx]) {
           navigator.clipboard.writeText(conv.messages[idx].content || '');
           Toast.show('AI response copied to clipboard.');
+        }
+        return;
+      }
+
+      const codeCopyBtn = e.target.closest('.btn-copy-code');
+      if (codeCopyBtn) {
+        const raw = decodeURIComponent(codeCopyBtn.getAttribute('data-code') || '');
+        navigator.clipboard.writeText(raw);
+        Toast.show('Code snippet copied.');
+        return;
+      }
+
+      // 4b. Speak Message
+      const speakBtn = e.target.closest('.btn-msg-speak');
+      if (speakBtn) {
+        const idx = parseInt(speakBtn.getAttribute('data-msg-idx'), 10);
+        const conv = this.getActiveConversation();
+        if (this.isSpeakingVoice) {
+          this.stopSpeaking();
+        } else if (conv.messages[idx] && conv.messages[idx].content) {
+          this.speakResponse(conv.messages[idx].content);
         }
         return;
       }

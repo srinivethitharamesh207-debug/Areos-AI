@@ -162,17 +162,17 @@ export const MarketsPage = {
               <svg id="chartSvg" class="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 900 240">
                 <defs>
                   <linearGradient id="cyanGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.25"/>
-                    <stop offset="100%" stop-color="#22D3EE" stop-opacity="0.0"/>
+                    <stop offset="0%" stop-color="#FFB020" stop-opacity="0.28"/>
+                    <stop offset="100%" stop-color="#FF6A00" stop-opacity="0.0"/>
                   </linearGradient>
                 </defs>
-                <line x1="0" y1="60" x2="900" y2="60" stroke="#161D26" stroke-dasharray="4 4" stroke-width="1"/>
-                <line x1="0" y1="120" x2="900" y2="120" stroke="#161D26" stroke-dasharray="4 4" stroke-width="1"/>
-                <line x1="0" y1="180" x2="900" y2="180" stroke="#161D26" stroke-dasharray="4 4" stroke-width="1"/>
+                <line x1="0" y1="60" x2="900" y2="60" stroke="#2E2212" stroke-dasharray="4 4" stroke-width="1"/>
+                <line x1="0" y1="120" x2="900" y2="120" stroke="#2E2212" stroke-dasharray="4 4" stroke-width="1"/>
+                <line x1="0" y1="180" x2="900" y2="180" stroke="#2E2212" stroke-dasharray="4 4" stroke-width="1"/>
 
                 <polygon id="svgArea" points="0,240 0,170 120,155 240,165 360,115 480,135 600,85 750,55 900,30 900,240" fill="url(#cyanGradient)"/>
-                <path id="svgLine" d="M0,170 Q120,150 240,165 T480,135 T750,55 T900,30" fill="none" stroke="#22D3EE" stroke-width="2.75" stroke-linecap="round"/>
-                <circle id="svgDot" cx="900" cy="30" r="5" fill="#67E8F9" stroke="#080B10" stroke-width="2.5"/>
+                <path id="svgLine" d="M0,170 Q120,150 240,165 T480,135 T750,55 T900,30" fill="none" stroke="#FFB020" stroke-width="2.75" stroke-linecap="round"/>
+                <circle id="svgDot" cx="900" cy="30" r="5" fill="#FCD34D" stroke="#030304" stroke-width="2.5"/>
               </svg>
             </div>
 

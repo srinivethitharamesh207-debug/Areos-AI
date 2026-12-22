@@ -3,7 +3,21 @@ import * as marketData from './marketData.js';
 import * as mlClient from './mlClient.js';
 import { getLocalDataset, listLocalDatasets } from './data/localDatasets.js';
 import * as cubeService from './cubeService.js';
-import { isMongoConfigured, getVentureDealsFromMongo } from './db/mongo.js';
+import {
+  isMongoConfigured,
+  DEFAULT_VENTURE_DEALS,
+  getVentureDealsFromMongo,
+  getVentureDealBySymbol,
+  addVentureDealToMongo,
+  saveStartupMemoToMongo,
+  saveMemoryFact,
+  recallMemoryFacts,
+  createTaskInMongo,
+  listTasksFromMongo,
+  completeTaskInMongo,
+  manageWatchlistInMongo,
+  upsertPortfolioHoldingInMongo
+} from './db/mongo.js';
 
 export const TOOL_DECLARATIONS = [
   {
@@ -232,18 +246,132 @@ export const TOOL_DECLARATIONS = [
         cubeName: { type: 'STRING', description: 'Cube name to import ("PortfolioMetrics", "MarketTrades", "VentureDeals").' }
       }
     }
+  },
+  {
+    name: 'remember_fact',
+    description: 'Persist a long-term user preference, investment rule, thesis, or personal note into MongoDB assistant memory.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        key: { type: 'STRING', description: 'Short identifier key (e.g. "cash_buffer_rule", "preferred_stage").' },
+        fact: { type: 'STRING', description: 'The full preference, thesis, or note to remember.' },
+        category: { type: 'STRING', description: 'Category such as "portfolio", "startups", "general", or "preference".' }
+      },
+      required: ['fact']
+    }
+  },
+  {
+    name: 'recall_memory',
+    description: 'Retrieve saved user preferences, thesis notes, or personal memories from MongoDB.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        query: { type: 'STRING', description: 'Optional keyword filter to search saved memories.' }
+      }
+    }
+  },
+  {
+    name: 'create_task',
+    description: 'Create a reminder or action item in MongoDB personal task tracking.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        title: { type: 'STRING', description: 'Task description (e.g. "Review NVDA earnings call").' },
+        dueDate: { type: 'STRING', description: 'Optional due date or timeframe string.' },
+        priority: { type: 'STRING', enum: ['low', 'normal', 'high'], description: 'Task priority.' },
+        category: { type: 'STRING', description: 'Task category ("markets", "startups", "general").' }
+      },
+      required: ['title']
+    }
+  },
+  {
+    name: 'list_tasks',
+    description: 'List tracked user tasks or reminders from MongoDB.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        status: { type: 'STRING', enum: ['open', 'completed', 'all'], description: 'Filter by task status (default "open").' }
+      }
+    }
+  },
+  {
+    name: 'complete_task',
+    description: 'Mark an open user task as completed in MongoDB by ID or title substring.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        identifier: { type: 'STRING', description: 'Task ID or partial title to mark done.' }
+      },
+      required: ['identifier']
+    }
+  },
+  {
+    name: 'add_startup_deal',
+    description: 'Add or update a custom venture/startup deal in the MongoDB venture_deals database.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        symbol: { type: 'STRING', description: 'Short 2-6 letter ticker/code (e.g. "AQ").' },
+        name: { type: 'STRING', description: 'Startup company name.' },
+        stage: { type: 'STRING', description: 'Funding stage (Pre-Seed, Seed, Series A, Series B, Series C).' },
+        sector: { type: 'STRING', description: 'Industry/sector.' },
+        tam: { type: 'STRING', description: 'Total addressable market (e.g. "$12B").' },
+        arr: { type: 'NUMBER', description: 'Annual recurring revenue in USD.' },
+        arrGrowthPct: { type: 'NUMBER', description: 'YoY ARR growth percentage.' },
+        burnMonthly: { type: 'NUMBER', description: 'Monthly net burn in USD.' },
+        cashOnHand: { type: 'NUMBER', description: 'Cash balance in USD.' },
+        ltvCac: { type: 'NUMBER', description: 'LTV/CAC ratio.' },
+        score: { type: 'NUMBER', description: 'AI score 0-100.' },
+        risk: { type: 'STRING', enum: ['Low', 'Moderate', 'High'], description: 'Risk profile.' },
+        moat: { type: 'STRING', description: 'Core technical or market moat.' }
+      },
+      required: ['name']
+    }
+  },
+  {
+    name: 'diligence_startup',
+    description: 'Run Python ML venture diligence (runway, burn multiple, Rule of 40, LTV/CAC, verdict) on a startup deal and save the memo in MongoDB.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        symbol: { type: 'STRING', description: 'Startup symbol or name (e.g. "NQ", "NeuroQubits", "QF").' }
+      },
+      required: ['symbol']
+    }
+  },
+  {
+    name: 'manage_watchlist',
+    description: 'View, add, or remove assets in the persistent MongoDB user watchlist.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        action: { type: 'STRING', enum: ['list', 'add', 'remove'], description: 'Action to perform.' },
+        symbol: { type: 'STRING', description: 'Ticker symbol (e.g. "MSFT", "BTC-USD").' },
+        name: { type: 'STRING', description: 'Asset display name.' },
+        sector: { type: 'STRING', description: 'Asset sector.' },
+        target: { type: 'STRING', description: 'Entry price target (e.g. "$410.00").' }
+      },
+      required: ['action']
+    }
+  },
+  {
+    name: 'update_portfolio_holding',
+    description: 'Add or update a holding position in the persistent MongoDB portfolio_holdings collection.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        symbol: { type: 'STRING', description: 'Ticker symbol.' },
+        name: { type: 'STRING', description: 'Company or asset name.' },
+        shares: { type: 'NUMBER', description: 'Total number of shares/units held.' },
+        avgCost: { type: 'NUMBER', description: 'Average cost basis per share/unit in USD.' },
+        sector: { type: 'STRING', description: 'Sector classification.' }
+      },
+      required: ['symbol', 'shares', 'avgCost']
+    }
   }
 ];
 
-const STARTUPS_DATA = [
-  { symbol: 'NQ', name: 'NeuroQubits', stage: 'Series A', sector: 'Quantum AI Hardware', tam: '$14.2B', score: 94, risk: 'Moderate' },
-  { symbol: 'QF', name: 'QuantumFlux', stage: 'Series B', sector: 'Superconducting Computing', tam: '$22.0B', score: 96, risk: 'Low' },
-  { symbol: 'SB', name: 'Solenis Bio', stage: 'Seed', sector: 'Synthetic Biology', tam: '$4.8B', score: 89, risk: 'High' },
-  { symbol: 'AP', name: 'Aether Photonics', stage: 'Seed', sector: 'Optical AI Interconnects', tam: '$9.5B', score: 91, risk: 'Moderate' },
-  { symbol: 'CD', name: 'Cognitive Dynamics', stage: 'Series A', sector: 'Autonomous Robotics', tam: '$18.4B', score: 88, risk: 'Moderate' },
-  { symbol: 'SC', name: 'Synapse Cyber', stage: 'Series A', sector: 'Post-Quantum Crypto', tam: '$12.0B', score: 93, risk: 'Low' },
-  { symbol: 'DL', name: 'DeepLogic AI', stage: 'Series C', sector: 'Large Reasoning Models', tam: '$45.0B', score: 98, risk: 'Low' }
-];
+const STARTUPS_DATA = DEFAULT_VENTURE_DEALS;
 
 export async function executeTool(name, args = {}) {
   try {
@@ -456,6 +584,14 @@ export async function executeTool(name, args = {}) {
       }
 
       case 'get_watchlist': {
+        if (isMongoConfigured()) {
+          const wl = await manageWatchlistInMongo({ action: 'list' });
+          const symbols = wl.watchlist.map((w) => w.symbol);
+          const quoteRes = symbols.length > 0 ? await marketData.getQuotes(symbols) : {};
+          const rawQuotes = quoteRes?.quotes ?? quoteRes;
+          const quotes = Array.isArray(rawQuotes) ? rawQuotes : Object.values(rawQuotes || {});
+          return { watchlist: wl.watchlist, liveQuotes: quotes, source: 'mongodb+yahoo' };
+        }
         return await marketData.getQuotes(['MSFT', 'AMZN', 'TSLA', 'ETH-USD', 'SOL-USD']);
       }
 
@@ -534,6 +670,71 @@ export async function executeTool(name, args = {}) {
 
       case 'import_cube_dataset': {
         return await cubeService.importCubeDataset(args.cubeName || 'PortfolioMetrics');
+      }
+
+      case 'remember_fact': {
+        if (!isMongoConfigured()) return { error: 'MongoDB is not configured; cannot persist memory.' };
+        const saved = await saveMemoryFact({ key: args.key, fact: args.fact, category: args.category });
+        return { status: 'saved', memory: saved };
+      }
+
+      case 'recall_memory': {
+        if (!isMongoConfigured()) return { error: 'MongoDB is not configured; cannot recall memory.' };
+        const memories = await recallMemoryFacts(args.query || '', 15);
+        return { count: memories.length, memories };
+      }
+
+      case 'create_task': {
+        if (!isMongoConfigured()) return { error: 'MongoDB is not configured; cannot create task.' };
+        const task = await createTaskInMongo({
+          title: args.title,
+          dueDate: args.dueDate,
+          priority: args.priority,
+          category: args.category
+        });
+        return { status: 'created', task };
+      }
+
+      case 'list_tasks': {
+        if (!isMongoConfigured()) return { error: 'MongoDB is not configured; cannot list tasks.' };
+        const tasks = await listTasksFromMongo(args.status || 'open');
+        return { count: tasks.length, tasks };
+      }
+
+      case 'complete_task': {
+        if (!isMongoConfigured()) return { error: 'MongoDB is not configured; cannot update task.' };
+        const task = await completeTaskInMongo(args.identifier);
+        return task ? { status: 'completed', task } : { error: `No open task matched "${args.identifier}".` };
+      }
+
+      case 'add_startup_deal': {
+        if (!isMongoConfigured()) return { error: 'MongoDB is not configured; cannot save startup deal.' };
+        const deal = await addVentureDealToMongo(args);
+        return { status: 'saved', deal, source: 'mongodb-venture-deals' };
+      }
+
+      case 'diligence_startup': {
+        const lookup = args.symbol || args.name || 'NQ';
+        const deal = isMongoConfigured()
+          ? await getVentureDealBySymbol(lookup)
+          : STARTUPS_DATA.find((d) => d.symbol.toLowerCase() === lookup.toLowerCase() || d.name.toLowerCase().includes(lookup.toLowerCase()));
+        if (!deal) return { error: `Startup deal "${lookup}" not found.` };
+        const diligence = await mlClient.computeStartupDiligence(deal);
+        if (isMongoConfigured()) {
+          await saveStartupMemoToMongo(deal.symbol, diligence);
+        }
+        return { ...diligence, source: isMongoConfigured() ? 'mongodb+python-ml' : 'python-ml' };
+      }
+
+      case 'manage_watchlist': {
+        if (!isMongoConfigured()) return { error: 'MongoDB is not configured; cannot update watchlist.' };
+        return await manageWatchlistInMongo(args);
+      }
+
+      case 'update_portfolio_holding': {
+        if (!isMongoConfigured()) return { error: 'MongoDB is not configured; cannot update portfolio holdings.' };
+        const holdings = await upsertPortfolioHoldingInMongo(args);
+        return { status: 'updated', holdingsCount: holdings.length, holdings };
       }
 
       default:

@@ -823,6 +823,28 @@ class TestMLServiceModels(unittest.TestCase):
         self.assertNotIn("qubitCount", data)
         self.assertNotIn("optimalBitstring", data)
 
+    def test_47_startup_diligence_model(self):
+        """Case 15: Quantitative startup diligence scoring & runway metrics."""
+        from optimizer import compute_startup_diligence
+        res = compute_startup_diligence({
+            "symbol": "NQ",
+            "name": "NeuroQubits",
+            "stage": "Series A",
+            "sector": "Quantum AI Hardware",
+            "arr": 3200000,
+            "arrGrowthPct": 165,
+            "burnMonthly": 210000,
+            "cashOnHand": 4200000,
+            "ltvCac": 4.6,
+            "grossMarginPct": 78,
+            "score": 94,
+            "risk": "Moderate"
+        })
+        self.assertEqual(res["runwayMonths"], 20.0)
+        self.assertGreater(res["burnMultiple"], 0)
+        self.assertGreaterEqual(res["diligenceScore"], 90)
+        self.assertTrue(len(res["strengths"]) >= 1)
+        self.assertTrue(len(res["keyRisks"]) >= 1)
 
 
 if __name__ == "__main__":

@@ -29,7 +29,7 @@ export const AppHeader = {
           </button>
           
           <div class="flex items-center space-x-2.5">
-            <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-obsidian-cyan to-obsidian-aiPurple flex items-center justify-center shadow-[0_0_12px_rgba(167,139,250,0.35)]">
+            <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-obsidian-cyan to-obsidian-aiPurple flex items-center justify-center shadow-[0_0_12px_rgba(255,176,32,0.35)]">
               <i class="ph-fill ph-sparkle text-black text-xs"></i>
             </div>
             <div>
@@ -37,7 +37,7 @@ export const AppHeader = {
                 <span class="text-sm font-bold tracking-tight text-obsidian-textPrimary font-sans">Areos AI Copilot</span>
                 <span class="w-1.5 h-1.5 rounded-full bg-obsidian-positive animate-pulse" title="System Online"></span>
               </div>
-              <span class="text-[10px] text-obsidian-textSecondary font-mono hidden sm:inline">Gemini 3.8 Flash • Quant Engine</span>
+              <span class="text-[10px] text-obsidian-textSecondary font-mono hidden sm:inline">JARVIS Dual-Mode HUD • Gemini 3.5 Flash Lite</span>
             </div>
           </div>
         </div>
@@ -130,7 +130,7 @@ export const AppHeader = {
         </button>
 
         <!-- Direct Ask AI Button -->
-        <a href="/ai-intelligence" data-link class="h-9 sm:h-10 px-3 rounded-xl bg-gradient-to-r from-obsidian-cyan/20 to-obsidian-aiPurple/20 border border-obsidian-aiPurple/40 text-obsidian-textPrimary hover:border-obsidian-cyan flex items-center space-x-2 shadow-[0_0_10px_rgba(167,139,250,0.2)] active:scale-95 transition-all text-xs font-sans">
+        <a href="/ai-intelligence" data-link class="h-9 sm:h-10 px-3 rounded-xl bg-gradient-to-r from-obsidian-cyan/20 to-obsidian-aiPurple/20 border border-obsidian-cyan/40 text-obsidian-textPrimary hover:border-obsidian-brightCyan flex items-center space-x-2 shadow-[0_0_12px_rgba(255,176,32,0.22)] active:scale-95 transition-all text-xs font-sans">
           <i class="ph-fill ph-sparkle text-obsidian-aiPurple text-sm"></i>
           <span class="font-semibold hidden lg:inline">Ask AI</span>
         </a>

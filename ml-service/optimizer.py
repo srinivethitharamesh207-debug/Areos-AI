@@ -604,3 +604,79 @@ def rank_startups(
         })
 
     return sorted(ranked, key=lambda x: x["quantitativeRankScore"], reverse=True)
+
+
+def compute_startup_diligence(deal: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Computes venture quantitative diligence metrics (runway, burn multiple, Rule of 40,
+    unit economics, moat/risk matrix) for a startup deal.
+    """
+    stage = str(deal.get("stage", "Seed"))
+    risk = str(deal.get("risk", "Moderate"))
+    base_score = float(deal.get("score", 88))
+    arr = float(deal.get("arr", 2_400_000 if "Series" in stage else 450_000))
+    arr_growth = float(deal.get("arrGrowthPct", 145 if stage in ("Seed", "Pre-Seed") else 110))
+    burn_monthly = float(deal.get("burnMonthly", 180_000 if "Series" in stage else 65_000))
+    cash_on_hand = float(deal.get("cashOnHand", burn_monthly * 18))
+    ltv_cac = float(deal.get("ltvCac", 4.2))
+    gross_margin = float(deal.get("grossMarginPct", 76.0))
+
+    runway_months = round(cash_on_hand / max(burn_monthly, 1.0), 1)
+    net_new_arr = max(arr * (arr_growth / 100.0), 1.0)
+    burn_multiple = round((burn_monthly * 12.0) / net_new_arr, 2)
+    ebitda_margin_pct = round(-100.0 * (burn_monthly * 12.0) / max(arr, 1.0), 1)
+    rule_of_40 = round(arr_growth + max(ebitda_margin_pct, -80.0), 1)
+
+    runway_bonus = 4.0 if runway_months >= 18 else (0.0 if runway_months >= 12 else -6.0)
+    burn_bonus = 4.0 if burn_multiple <= 1.5 else (1.0 if burn_multiple <= 2.5 else -4.0)
+    unit_bonus = 3.0 if ltv_cac >= 4.0 else 0.0
+    risk_adj = 2.0 if risk == "Low" else (0.0 if risk == "Moderate" else -4.0)
+    diligence_score = round(max(40.0, min(99.0, base_score + runway_bonus + burn_bonus + unit_bonus + risk_adj)), 1)
+
+    if diligence_score >= 92 and runway_months >= 14:
+        verdict = "Strong Conviction"
+    elif diligence_score >= 82:
+        verdict = "Deep Dive Recommended"
+    else:
+        verdict = "Monitor / Needs Milestones"
+
+    strengths = []
+    if arr_growth >= 100:
+        strengths.append(f"Triple-digit ARR velocity ({arr_growth:.0f}% YoY)")
+    if runway_months >= 18:
+        strengths.append(f"Healthy cash runway ({runway_months:.1f} months)")
+    if ltv_cac >= 3.5:
+        strengths.append(f"Strong unit economics (LTV/CAC {ltv_cac:.1f}x, {gross_margin:.0f}% GM)")
+    if not strengths:
+        strengths.append(f"Differentiated thesis in {deal.get('sector', 'Deep Tech')}")
+
+    key_risks = []
+    if runway_months < 14:
+        key_risks.append(f"Compressed runway ({runway_months:.1f} months) creates near-term bridge/Series risk")
+    if burn_multiple > 2.0:
+        key_risks.append(f"Elevated burn multiple ({burn_multiple:.2f}x) requires tighter GTM efficiency")
+    if risk == "High":
+        key_risks.append("High technical/execution risk flagged by sector model")
+    if not key_risks:
+        key_risks.append("Competitive moat defense and enterprise sales cycle compression")
+
+    return {
+        "symbol": deal.get("symbol", "ST"),
+        "name": deal.get("name", "Startup Deal"),
+        "stage": stage,
+        "sector": deal.get("sector", "Deep Tech"),
+        "tam": deal.get("tam", "$10B+"),
+        "arr": round(arr, 2),
+        "arrGrowthPct": round(arr_growth, 1),
+        "burnMonthly": round(burn_monthly, 2),
+        "cashOnHand": round(cash_on_hand, 2),
+        "runwayMonths": runway_months,
+        "burnMultiple": burn_multiple,
+        "ltvCac": round(ltv_cac, 2),
+        "grossMarginPct": round(gross_margin, 1),
+        "ruleOf40": rule_of_40,
+        "diligenceScore": diligence_score,
+        "verdict": verdict,
+        "strengths": strengths,
+        "keyRisks": key_risks
+    }

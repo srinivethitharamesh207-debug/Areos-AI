@@ -685,3 +685,25 @@ export async function runQuantumBenchmark(params = {}) {
   };
 }
 
+export async function computeStartupDiligence(deal) {
+  const result = await postML('/ml/startup-diligence', { deal });
+  if (result) return result;
+
+  const burn = Number(deal?.burnMonthly || 120000);
+  const cash = Number(deal?.cashOnHand || burn * 18);
+  const arr = Number(deal?.arr || 1500000);
+  const growth = Number(deal?.arrGrowthPct || 140);
+  return {
+    symbol: deal?.symbol || 'ST',
+    name: deal?.name || 'Startup',
+    stage: deal?.stage || 'Seed',
+    sector: deal?.sector || 'AI',
+    runwayMonths: Number((cash / Math.max(burn, 1)).toFixed(1)),
+    burnMultiple: Number(((burn * 12) / Math.max(arr * (growth / 100), 1)).toFixed(2)),
+    diligenceScore: Number(deal?.score || 88),
+    verdict: 'Deep Dive Recommended',
+    strengths: ['Strong top-line ARR growth trajectory'],
+    keyRisks: ['Python ML service offline — run live service for full scoring']
+  };
+}
+

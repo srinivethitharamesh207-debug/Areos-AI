@@ -21,7 +21,7 @@ from ml_analytics import (
     predict_short_term_trend
 )
 from prediction import generate_forecast, run_monte_carlo
-from optimizer import optimize_portfolio, run_stress_test_simulation, rank_startups
+from optimizer import optimize_portfolio, run_stress_test_simulation, rank_startups, compute_startup_diligence
 
 app = FastAPI(
     title="Areos AI ML Service",
@@ -104,6 +104,9 @@ class StartupScanRequest(BaseModel):
     weightGrowth: Optional[float] = 0.40
     weightTAM: Optional[float] = 0.35
     weightRisk: Optional[float] = 0.25
+
+class StartupDiligenceRequest(BaseModel):
+    deal: Dict[str, Any]
 
 class QuantumBenchmarkRequest(BaseModel):
     assets: Optional[List[Dict[str, Any]]] = None
@@ -291,6 +294,10 @@ def stress_test_endpoint(req: StressTestRequest):
 @app.post("/optimize/startups")
 def startups_endpoint(req: StartupScanRequest):
     return rank_startups(req.deals, req.weightGrowth, req.weightTAM, req.weightRisk)
+
+@app.post("/ml/startup-diligence")
+def startup_diligence_endpoint(req: StartupDiligenceRequest):
+    return compute_startup_diligence(req.deal)
 
 @app.post("/optimize/quantum-benchmark")
 def quantum_benchmark_endpoint(req: QuantumBenchmarkRequest):
