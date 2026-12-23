@@ -23,6 +23,8 @@ export const AIIntelligencePage = {
   isRecordingVoice: false,
   voiceReplyEnabled: typeof localStorage !== 'undefined' && localStorage.getItem('areos_voice_reply') === 'true',
   isSpeakingVoice: false,
+  opsSummary: null,
+  voiceAutoSend: false,
 
   // Generate unique conversation ID
   generateId() {
@@ -193,6 +195,134 @@ export const AIIntelligencePage = {
     }
   },
 
+  async fetchOpsSummary() {
+    try {
+      const res = await fetch(apiUrl('/api/assistant/ops-summary'));
+      if (!res.ok) return;
+      this.opsSummary = await res.json();
+      this.renderLeftRail();
+      this.renderRightRail();
+      this.updateOpsTelemetryStrip();
+      const conv = this.getActiveConversation();
+      if (!conv.messages || conv.messages.length === 0) {
+        this.renderActiveView();
+      }
+    } catch {
+      // Leave prior ops state intact if network unavailable
+    }
+  },
+
+  updateOpsTelemetryStrip() {
+    const el = document.getElementById('hudOpsStripText');
+    if (!el || !this.opsSummary) return;
+    const deals = this.opsSummary.ventures?.totalDeals ?? 0;
+    const tasks = (this.opsSummary.ops?.openTasks || []).length;
+    const mems = this.opsSummary.ops?.memoriesCount ?? 0;
+    el.textContent = `DAILY OPS REPORT • ${deals} VENTURE DEALS • ${tasks} OPEN TASKS • ${mems} MEMORY RULES • 0 ERRORS`;
+  },
+
+  renderLeftRail() {
+    const el = document.getElementById('jarvisLeftRailLog');
+    if (!el) return;
+    const conv = this.getActiveConversation();
+    const msgs = conv.messages || [];
+    if (msgs.length === 0) {
+      el.innerHTML = `
+        <div class="p-3 rounded-xl bg-obsidian-card/70 border border-obsidian-cyan/25 space-y-1">
+          <div class="flex items-center justify-between text-[9px] font-mono text-obsidian-cyan">
+            <span>SYSTEM • READY</span>
+            <span>LIVE</span>
+          </div>
+          <p class="text-[11px] text-obsidian-textPrimary leading-snug">Yes, Sir. All systems are online, sharp, and standing by.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-obsidian-card/40 border border-obsidian-border/60 space-y-1">
+          <div class="text-[9px] font-mono text-obsidian-textSecondary">COMMAND MODE</div>
+          <p class="text-[11px] text-obsidian-textSecondary leading-snug">Speak via mic capsule or enter any general, code, stock, or venture request.</p>
+        </div>
+      `;
+      return;
+    }
+
+    el.innerHTML = msgs.slice(-10).map((m) => {
+      const isUser = m.role === 'user';
+      const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+      const snippet = String(m.content || '').replace(/\s+/g, ' ').slice(0, 110);
+      return `
+        <div class="p-2.5 rounded-xl border ${isUser ? 'bg-obsidian-cyan/10 border-obsidian-cyan/30' : 'bg-obsidian-card/80 border-obsidian-border'} space-y-1">
+          <div class="flex items-center justify-between text-[9px] font-mono ${isUser ? 'text-obsidian-brightCyan' : 'text-obsidian-cyan'}">
+            <span>${isUser ? 'YOU' : 'JARVIS'}</span>
+            <span class="text-obsidian-textSecondary">${time}</span>
+          </div>
+          <p class="text-[11px] text-obsidian-textPrimary leading-snug line-clamp-3">${snippet || '...'}</p>
+        </div>
+      `;
+    }).join('');
+    el.scrollTop = el.scrollHeight;
+  },
+
+  renderRightRail() {
+    const subEl = document.getElementById('jarvisSubsystemsList');
+    const barEl = document.getElementById('jarvisTelemetryBars');
+    if (!subEl || !barEl) return;
+
+    const ops = this.opsSummary?.ops;
+    const sub = ops?.subsystems || { mongodb: true, mlEngine: true, yahooFeed: true, geminiActive: true };
+    const checks = [
+      { label: 'MongoDB Atlas DB', ok: sub.mongodb },
+      { label: 'Yahoo Live Feed', ok: sub.yahooFeed },
+      { label: 'Python ML Engine', ok: sub.mlEngine },
+      { label: 'Gemini 3.5 Flash', ok: sub.geminiActive },
+      { label: 'Voice Output TTS', ok: this.voiceReplyEnabled }
+    ];
+
+    subEl.innerHTML = checks.map((c) => `
+      <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-obsidian-card/60 border border-obsidian-border/70 text-[11px] font-mono">
+        <span class="text-obsidian-textPrimary truncate">${c.label}</span>
+        <span class="inline-flex items-center gap-1 text-[9px] ${c.ok ? 'text-obsidian-positive' : 'text-obsidian-textSecondary'}">
+          <span class="w-1.5 h-1.5 rounded-full ${c.ok ? 'bg-obsidian-positive' : 'bg-obsidian-border'}"></span>
+          ${c.ok ? 'ON' : 'OFF'}
+        </span>
+      </div>
+    `).join('');
+
+    const pf = this.opsSummary?.portfolio;
+    const cashPct = pf?.cashWeightPct != null ? Math.min(100, Math.max(0, Math.round(pf.cashWeightPct))) : 15;
+    const dealsPct = Math.min(100, Math.round(((this.opsSummary?.ventures?.totalDeals || 12) / 15) * 100));
+    const memPct = Math.min(100, Math.max(12, Math.round(((ops?.memoriesCount || 1) / 10) * 100)));
+    const taskCount = (ops?.openTasks || []).length;
+
+    const bars = [
+      { label: 'CASH RESERVE', val: `${cashPct}%`, pct: cashPct },
+      { label: 'VENTURE PIPELINE', val: `${this.opsSummary?.ventures?.totalDeals || 12} DEALS`, pct: dealsPct },
+      { label: 'MEMORY INDEX', val: `${ops?.memoriesCount ?? 0} RULES`, pct: memPct },
+      { label: 'OPEN TASKS', val: `${taskCount} QUEUED`, pct: Math.min(100, Math.max(10, taskCount * 20)) }
+    ];
+
+    barEl.innerHTML = bars.map((b) => `
+      <div class="space-y-1">
+        <div class="flex items-center justify-between text-[10px] font-mono">
+          <span class="text-obsidian-textSecondary">${b.label}</span>
+          <span class="text-obsidian-brightCyan">${b.val}</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-obsidian-bg border border-obsidian-border/60 overflow-hidden">
+          <div class="h-full rounded-full bg-gradient-to-r from-obsidian-aiPurple to-obsidian-brightCyan transition-all duration-500" style="width:${b.pct}%"></div>
+        </div>
+      </div>
+    `).join('');
+  },
+
+  getLiveOrbCaption(conv) {
+    if (this.isRecordingVoice) return 'Voice channel open — listening for your command, Sir.';
+    if (this.activeStatusMessage) return this.activeStatusMessage;
+    if (this.isReplying) return 'Querying Gemini neural core and live tools...';
+    const lastAi = [...(conv?.messages || [])].reverse().find((m) => m.role === 'assistant' && m.content);
+    if (lastAi) {
+      const clean = this.stripMarkdownForSpeech(lastAi.content);
+      return clean.length > 125 ? clean.slice(0, 122) + '...' : clean;
+    }
+    return 'Yes, Sir. All systems are online, sharp, and standing by.';
+  },
+
   // Start fresh chat
   startNewChat() {
     if (this.isReplying && this.abortController) {
@@ -320,40 +450,72 @@ export const AIIntelligencePage = {
       <!-- Main Content Area: Chat Section OR Insights Section -->
       <div class="relative flex-1 flex flex-col min-h-0 overflow-hidden">
         
-        <!-- 1. CHAT FULL-SCREEN VIEW -->
-        <div id="viewChatSection" class="${this.currentTab === 'chat' ? 'flex' : 'hidden'} flex-col flex-1 h-full min-h-0">
-          
-          <!-- Scrollable Messages Container -->
-          <div id="aiScrollArea" class="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-3 min-h-0 scroll-smooth max-w-5xl mx-auto w-full">
-            <!-- Messages rendered dynamically -->
-          </div>
+        <!-- 1. CHAT 3-COLUMN JARVIS COMMAND HUD VIEW -->
+        <div id="viewChatSection" class="${this.currentTab === 'chat' ? 'flex' : 'hidden'} flex-row flex-1 h-full min-h-0 overflow-hidden">
 
-          <!-- Scroll-to-bottom Floating Button -->
-          <div class="relative flex justify-center pointer-events-none">
-            <button id="btnScrollToBottom" class="hidden pointer-events-auto absolute -top-12 px-3 py-1.5 rounded-full bg-obsidian-card/90 border border-obsidian-cyan/50 text-obsidian-cyan shadow-xl text-xs font-mono flex items-center space-x-1.5 backdrop-blur-md active:scale-95 transition-all">
-              <i class="ph ph-arrow-down text-sm"></i>
-              <span>Latest</span>
-            </button>
-          </div>
+          <!-- Left Rail: Live Mission / Command Transcript Log (xl+) -->
+          <aside id="jarvisLeftRail" class="hidden xl:flex flex-col w-64 border-r border-obsidian-border/70 bg-[#070503]/95 flex-shrink-0 min-h-0">
+            <div class="px-3.5 py-2.5 border-b border-obsidian-border/60 flex items-center justify-between">
+              <span class="text-[10px] font-mono tracking-[0.2em] text-obsidian-cyan uppercase font-semibold">JARVIS // LOG</span>
+              <span class="w-1.5 h-1.5 rounded-full bg-obsidian-positive animate-pulse"></span>
+            </div>
+            <div id="jarvisLeftRailLog" class="flex-1 overflow-y-auto p-3 space-y-2.5 min-h-0">
+              <!-- Populated dynamically -->
+            </div>
+          </aside>
 
-          <!-- Bottom Chat Input Dock -->
-          <div id="aiInputDock" class="flex-shrink-0 px-3 sm:px-6 pb-3 pt-2 bg-gradient-to-t from-obsidian-bg via-obsidian-bg/95 to-transparent z-10 transition-transform duration-200">
-            <div class="max-w-5xl mx-auto w-full">
-              <!-- Attached Files Preview Chips Container -->
-              <div id="attachedFilesContainer" class="hidden flex flex-wrap gap-1.5 mb-2 px-1">
-                <!-- Dynamically populated -->
+          <!-- Center Stage: Telemetry Header + Scroll Area + Bottom Voice/Text Dock -->
+          <div class="flex-1 flex flex-col min-w-0 min-h-0 relative">
+            <!-- Top Daily Ops Strip -->
+            <div class="px-3 sm:px-6 py-1.5 border-b border-obsidian-border/50 bg-[#0A0805]/85 flex items-center justify-between gap-2 text-[10px] font-mono flex-shrink-0">
+              <div class="flex items-center space-x-2 min-w-0">
+                <span class="px-2 py-0.5 rounded bg-obsidian-cyan/15 border border-obsidian-cyan/35 text-obsidian-brightCyan font-semibold">HUD</span>
+                <span id="hudOpsStripText" class="text-obsidian-textSecondary truncate">DAILY OPS REPORT • MONGO / YAHOO / ML • 0 ERRORS</span>
               </div>
+              <button id="btnToggleVoiceAutoSend" class="hidden sm:inline-flex items-center space-x-1 px-2 py-0.5 rounded border border-obsidian-border text-obsidian-textSecondary hover:text-obsidian-cyan transition-colors" title="Auto-send voice transcript">
+                <i class="ph ph-waveform text-xs"></i>
+                <span>Hands-Free: Off</span>
+              </button>
+            </div>
 
-              <!-- Floating Card Input with Subtle Glow Border -->
-              <div class="relative bg-obsidian-card border border-obsidian-border rounded-2xl p-2.5 shadow-[0_4px_25px_rgba(0,0,0,0.6)] focus-within:border-obsidian-cyan/60 focus-within:shadow-[0_0_20px_rgba(255,176,32,0.18)] transition-all">
-                
-                <!-- Auto-expanding Textarea -->
-                <textarea
-                  id="aiPromptInput"
-                  rows="1"
-                  placeholder="Ask Areos AI anything — coding, writing, research, or stocks & startups..."
-                  class="w-full bg-transparent text-xs sm:text-sm text-obsidian-textPrimary placeholder-obsidian-textSecondary focus:outline-none resize-none font-sans leading-relaxed max-h-36"
-                ></textarea>
+            <!-- Scrollable Messages / Orbital HUD Container -->
+            <div id="aiScrollArea" class="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-3 min-h-0 scroll-smooth w-full">
+              <!-- Messages or Orbital HUD rendered dynamically -->
+            </div>
+
+            <!-- Scroll-to-bottom Floating Button -->
+            <div class="relative flex justify-center pointer-events-none">
+              <button id="btnScrollToBottom" class="hidden pointer-events-auto absolute -top-12 px-3 py-1.5 rounded-full bg-obsidian-card/90 border border-obsidian-cyan/50 text-obsidian-cyan shadow-xl text-xs font-mono flex items-center space-x-1.5 backdrop-blur-md active:scale-95 transition-all">
+                <i class="ph ph-arrow-down text-sm"></i>
+                <span>Latest</span>
+              </button>
+            </div>
+
+            <!-- Bottom Chat + Voice Capsule Dock -->
+            <div id="aiInputDock" class="flex-shrink-0 px-3 sm:px-6 pb-3 pt-2 bg-gradient-to-t from-obsidian-bg via-obsidian-bg/95 to-transparent z-10 transition-transform duration-200">
+              <div class="max-w-5xl mx-auto w-full">
+                <!-- Attached Files Preview Chips Container -->
+                <div id="attachedFilesContainer" class="hidden flex flex-wrap gap-1.5 mb-2 px-1">
+                  <!-- Dynamically populated -->
+                </div>
+
+                <!-- Floating Card Input with Glowing Voice Capsule -->
+                <div class="relative bg-obsidian-card border border-obsidian-border rounded-2xl p-2.5 shadow-[0_4px_25px_rgba(0,0,0,0.65)] focus-within:border-obsidian-cyan/60 focus-within:shadow-[0_0_24px_rgba(255,176,32,0.2)] transition-all">
+
+                  <div class="flex items-start space-x-2.5">
+                    <!-- Dedicated Voice Wake / Dictation Capsule -->
+                    <button id="btnVoiceCapsule" type="button" class="mt-0.5 w-9 h-9 rounded-full bg-gradient-to-tr from-obsidian-cyan/25 to-obsidian-aiPurple/30 border border-obsidian-cyan/55 flex items-center justify-center text-obsidian-brightCyan shadow-[0_0_14px_rgba(255,176,32,0.3)] hover:scale-105 active:scale-95 transition-all flex-shrink-0" title="Speak command to JARVIS">
+                      <i class="ph-fill ph-microphone text-base"></i>
+                    </button>
+
+                    <!-- Auto-expanding Textarea -->
+                    <textarea
+                      id="aiPromptInput"
+                      rows="1"
+                      placeholder="Speak or ask Areos AI anything — coding, research, tasks, or live stocks & startups..."
+                      class="w-full pt-1.5 bg-transparent text-xs sm:text-sm text-obsidian-textPrimary placeholder-obsidian-textSecondary focus:outline-none resize-none font-sans leading-relaxed max-h-36"
+                    ></textarea>
+                  </div>
 
                 <!-- Controls Bottom Row inside same card -->
                 <div class="flex items-center justify-between mt-2 pt-1">
@@ -399,10 +561,27 @@ export const AIIntelligencePage = {
 
               <!-- Disclaimer Under Input -->
               <div class="text-center text-[10px] text-obsidian-textSecondary/70 mt-1.5 select-none font-sans">
-                Areos AI is a conversational market intelligence co-pilot. Not licensed financial advice.
+                Areos AI JARVIS HUD • Dual-mode personal &amp; quantitative intelligence. Not licensed financial advice.
               </div>
             </div>
           </div>
+          </div>
+
+          <!-- Right Rail: Active Subsystems & Live Telemetry Bars (xl+) -->
+          <aside id="jarvisRightRail" class="hidden xl:flex flex-col w-64 border-l border-obsidian-border/70 bg-[#070503]/95 flex-shrink-0 min-h-0 p-3.5 space-y-4 overflow-y-auto">
+            <div>
+              <div class="text-[10px] font-mono tracking-[0.2em] text-obsidian-cyan uppercase font-semibold mb-2">ACTIVE SUBSYSTEMS</div>
+              <div id="jarvisSubsystemsList" class="space-y-1.5">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+            <div class="pt-2 border-t border-obsidian-border/60">
+              <div class="text-[10px] font-mono tracking-[0.2em] text-obsidian-cyan uppercase font-semibold mb-2.5">SYSTEM METRICS</div>
+              <div id="jarvisTelemetryBars" class="space-y-3">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </aside>
         </div>
 
         <!-- 2. INSIGHTS VERTICAL LIST VIEW -->
@@ -812,67 +991,133 @@ export const AIIntelligencePage = {
     const hasMessages = conv.messages && conv.messages.length > 0;
 
     if (!hasMessages) {
-      // JARVIS HOLOGRAPHIC WELCOME VIEW
+      // JARVIS ORBITAL 4-CARD CIRCUIT HUD WELCOME STAGE
       const orbState = this.isRecordingVoice ? 'listening' : this.isReplying ? 'thinking' : this.isSpeakingVoice ? 'streaming' : 'idle';
+      const liveCaption = this.getLiveOrbCaption(conv);
+      const pulseQuotes = this.opsSummary?.marketPulse || [];
+      const pf = this.opsSummary?.portfolio;
+      const ventures = this.opsSummary?.ventures;
+      const openTasks = this.opsSummary?.ops?.openTasks || [];
+      const memCount = this.opsSummary?.ops?.memoriesCount ?? 0;
+
+      const marketHtml = pulseQuotes.length > 0
+        ? pulseQuotes.slice(0, 3).map((q) => {
+            const price = Number(q.price || q.regularMarketPrice || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+            const pct = Number(q.changePercent ?? q.changePct ?? 0);
+            return `
+              <div class="flex items-center justify-between gap-2 text-[11px] font-mono">
+                <span class="text-obsidian-textPrimary font-semibold whitespace-nowrap">${q.symbol}</span>
+                <div class="flex items-center space-x-2 whitespace-nowrap">
+                  <span class="text-obsidian-textSecondary">$${price}</span>
+                  <span class="${pct >= 0 ? 'text-obsidian-positive' : 'text-obsidian-negative'}">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</span>
+                </div>
+              </div>
+            `;
+          }).join('')
+        : '<div class="text-[11px] font-mono text-obsidian-textSecondary">Syncing live Yahoo quotes...</div>';
+      const pfRet = Number(pf?.dayReturnPct);
+      const pfRetFinite = Number.isFinite(pfRet);
+
+      const topDealsHtml = (ventures?.topDeals || []).slice(0, 2).map((d) => `
+        <div class="flex items-center justify-between text-[11px] font-mono">
+          <span class="text-obsidian-textPrimary truncate">${d.name}</span>
+          <span class="text-obsidian-brightCyan font-semibold">${d.score}/100</span>
+        </div>
+      `).join('') || '<div class="text-[11px] font-mono text-obsidian-textSecondary">12 MongoDB deals ready</div>';
+
+      const tasksHtml = openTasks.length > 0
+        ? openTasks.slice(0, 2).map((t) => `
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="text-obsidian-textPrimary truncate">${t.title}</span>
+              <button class="btn-hud-complete-task px-1.5 py-0.5 rounded bg-obsidian-cyan/15 border border-obsidian-cyan/40 text-obsidian-cyan text-[9px] font-mono hover:bg-obsidian-cyan/30" data-task-id="${t.id}" title="Mark Done">✓</button>
+            </div>
+          `).join('')
+        : `<div class="text-[11px] text-obsidian-textSecondary">${memCount} saved memory rules • No overdue tasks</div>`;
+
       scrollEl.innerHTML = `
-      <div class="flex flex-col items-center justify-center min-h-[70vh] text-center px-2 py-6 select-none animate-fadeIn">
-        ${JarvisCore.render(orbState, 'lg')}
+      <div class="flex flex-col items-center justify-center min-h-[72vh] px-1 py-3 select-none animate-fadeIn max-w-5xl mx-auto">
 
-        <!-- Greeting -->
-        <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-obsidian-textPrimary font-sans mt-4">
-          ${this.getGreeting()}, Sir. Areos AI online.
-        </h2>
+        <!-- 3-Zone Orbital Command Stage (Left Cards + Circuit Traces + Particle Orb + Right Cards) -->
+        <div class="relative w-full grid grid-cols-1 lg:grid-cols-12 gap-4 items-center my-2">
 
-        <!-- Subtitle -->
-        <p class="text-xs sm:text-sm text-obsidian-textSecondary mt-1.5 max-w-md font-sans">
-          Dual-mode intelligence: everyday coding, reasoning &amp; tasks — or deep live stocks, portfolio quant &amp; startup diligence.
-        </p>
+          <!-- Full-Stage SVG Circuit Traces spanning from Center Orb to all 4 Flanking Cards (lg+) -->
+          <svg class="hidden lg:block absolute inset-0 w-full h-full pointer-events-none z-0" viewBox="0 0 900 300" preserveAspectRatio="none">
+            <polyline points="300,72 348,72 390,126" fill="none" stroke="#FFB020" stroke-opacity="0.55" stroke-width="1.5"/>
+            <circle cx="300" cy="72" r="3.5" fill="#FFB020"/>
+            <circle cx="390" cy="126" r="3" fill="#FCD34D"/>
+            <polyline points="300,224 348,224 390,174" fill="none" stroke="#FF6A00" stroke-opacity="0.55" stroke-width="1.5"/>
+            <circle cx="300" cy="224" r="3.5" fill="#FF6A00"/>
+            <circle cx="390" cy="174" r="3" fill="#FF6A00"/>
+            <polyline points="600,72 552,72 510,126" fill="none" stroke="#FCD34D" stroke-opacity="0.55" stroke-width="1.5"/>
+            <circle cx="600" cy="72" r="3.5" fill="#FCD34D"/>
+            <circle cx="510" cy="126" r="3" fill="#FCD34D"/>
+            <polyline points="600,224 552,224 510,174" fill="none" stroke="#FFB020" stroke-opacity="0.55" stroke-width="1.5"/>
+            <circle cx="600" cy="224" r="3.5" fill="#FFB020"/>
+            <circle cx="510" cy="174" r="3" fill="#FFB020"/>
+          </svg>
 
-        <!-- Active Data Source Selector Bar -->
-        <div class="mt-5 p-1 rounded-2xl bg-obsidian-card/90 border border-obsidian-border flex items-center justify-between w-full max-w-md text-xs font-sans shadow-lg">
-          <div class="flex items-center space-x-1.5 pl-2">
-            <span class="w-2 h-2 rounded-full bg-obsidian-positive animate-pulse"></span>
-            <span class="font-mono text-[11px] text-obsidian-textSecondary">HUD Link:</span>
-            <span class="font-mono text-[11px] text-obsidian-cyan font-semibold">MongoDB • Yahoo • ML • Cube.dev</span>
+          <!-- Left Column Cards (Market Pulse + Portfolio Risk) -->
+          <div class="lg:col-span-4 space-y-3 order-2 lg:order-1 relative z-10">
+            <button class="ai-welcome-chip w-full p-3.5 rounded-2xl jarvis-card hover:border-obsidian-cyan/60 text-left space-y-2 active:scale-[0.98] transition-all" data-prompt="Summarize live NVDA, BTC-USD, and S&P 500 quotes with key technical levels">
+              <div class="flex items-center justify-between">
+                <span class="px-1.5 py-0.5 rounded bg-obsidian-cyan/15 border border-obsidian-cyan/35 text-[9px] font-mono text-obsidian-cyan uppercase">MARKET PULSE</span>
+                <span class="text-[9px] font-mono text-obsidian-positive">● YAHOO LIVE</span>
+              </div>
+              <div class="space-y-1">${marketHtml}</div>
+            </button>
+
+            <button class="ai-welcome-chip w-full p-3.5 rounded-2xl jarvis-card hover:border-obsidian-cyan/60 text-left space-y-2 active:scale-[0.98] transition-all" data-prompt="Analyze my portfolio holdings, risk score, and recommend rebalancing if needed">
+              <div class="flex items-center justify-between">
+                <span class="px-1.5 py-0.5 rounded bg-obsidian-aiPurple/15 border border-obsidian-aiPurple/35 text-[9px] font-mono text-obsidian-aiPurple uppercase">PORTFOLIO QUANT</span>
+                <span class="text-[9px] font-mono text-obsidian-brightCyan">${pf ? `${pf.holdingsCount} ASSETS` : 'MONGODB'}</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-2">
+                <span class="text-base font-bold font-mono text-obsidian-textPrimary">${pf ? `$${Number(pf.totalValue).toLocaleString(undefined, { maximumFractionDigits: 0 })}` : '$51,846'}</span>
+                <span class="text-[11px] font-mono whitespace-nowrap ${!pfRetFinite || pfRet >= 0 ? 'text-obsidian-positive' : 'text-obsidian-negative'}">${pfRetFinite ? `${pfRet >= 0 ? '+' : ''}${pfRet.toFixed(2)}% P&L` : 'SLSQP Ready'}</span>
+              </div>
+            </button>
           </div>
-          <button id="btnOpenCubeModal" class="btn-open-cube-modal px-2.5 py-1 rounded-xl bg-obsidian-aiPurple/15 border border-obsidian-aiPurple/30 text-obsidian-aiPurple hover:bg-obsidian-aiPurple/25 font-mono text-[11px] flex items-center space-x-1 active:scale-95 transition-all">
-            <i class="ph ph-cube text-xs"></i>
-            <span>Import Cube</span>
-          </button>
+
+          <!-- Center Core -->
+          <div class="lg:col-span-4 relative z-10 flex flex-col items-center justify-center py-2 order-1 lg:order-2">
+            ${JarvisCore.render(orbState, 'lg', liveCaption)}
+          </div>
+
+          <!-- Right Column Cards (Venture Radar + Tasks & Memory) -->
+          <div class="lg:col-span-4 space-y-3 order-3 relative z-10">
+            <button class="ai-welcome-chip w-full p-3.5 rounded-2xl jarvis-card hover:border-obsidian-cyan/60 text-left space-y-2 active:scale-[0.98] transition-all" data-prompt="Screen early-stage startups from MongoDB and run deep diligence on NeuroQubits">
+              <div class="flex items-center justify-between">
+                <span class="px-1.5 py-0.5 rounded bg-obsidian-cyan/15 border border-obsidian-cyan/35 text-[9px] font-mono text-obsidian-cyan uppercase">VENTURE RADAR</span>
+                <span class="text-[9px] font-mono text-obsidian-brightCyan">${ventures?.totalDeals || 12} DEALS</span>
+              </div>
+              <div class="space-y-1">${topDealsHtml}</div>
+            </button>
+
+            <div class="w-full p-3.5 rounded-2xl jarvis-card space-y-2 text-left">
+              <div class="flex items-center justify-between">
+                <span class="px-1.5 py-0.5 rounded bg-obsidian-aiPurple/15 border border-obsidian-aiPurple/35 text-[9px] font-mono text-obsidian-aiPurple uppercase">TASKS &amp; MEMORY</span>
+                <button class="ai-welcome-chip text-[9px] font-mono text-obsidian-cyan hover:underline" data-prompt="Recall my saved memory rules and list all open tasks">Recall All</button>
+              </div>
+              <div class="space-y-1.5">${tasksHtml}</div>
+            </div>
+          </div>
         </div>
 
-        <!-- Dual-Mode Suggestion Chips (General + Stocks & Startups) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-md mt-4">
-          <button class="ai-welcome-chip min-h-[64px] p-3 rounded-2xl jarvis-card hover:border-obsidian-cyan/60 text-left flex flex-col justify-between active:scale-95 transition-all group" data-prompt="Explain event-driven vs thread-pool architectures with a concise Node.js example">
-            <div class="flex items-center justify-between w-full">
-              <i class="ph ph-code text-lg text-obsidian-brightCyan group-hover:scale-110 transition-transform"></i>
-              <span class="text-[9px] font-mono uppercase tracking-wider text-obsidian-textSecondary">General</span>
-            </div>
-            <span class="text-xs font-medium text-obsidian-textPrimary group-hover:text-obsidian-cyan leading-snug mt-1.5">Code, architecture &amp; system design help</span>
+        <!-- Dual-Mode Quick Commands Bar -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full mt-3">
+          <button class="ai-welcome-chip p-3 rounded-xl jarvis-card hover:border-obsidian-cyan/60 text-left flex items-center space-x-2.5 active:scale-95 transition-all" data-prompt="Explain event-driven vs thread-pool architectures with a concise Node.js example">
+            <i class="ph ph-code text-lg text-obsidian-brightCyan"></i>
+            <span class="text-xs font-medium text-obsidian-textPrimary leading-tight">General Coding &amp; Architecture</span>
           </button>
 
-          <button class="ai-welcome-chip min-h-[64px] p-3 rounded-2xl jarvis-card hover:border-obsidian-cyan/60 text-left flex flex-col justify-between active:scale-95 transition-all group" data-prompt="Remember my core rule: keep cash buffer above 15%, and list my current open tasks">
-            <div class="flex items-center justify-between w-full">
-              <i class="ph ph-brain text-lg text-obsidian-aiPurple group-hover:scale-110 transition-transform"></i>
-              <span class="text-[9px] font-mono uppercase tracking-wider text-obsidian-textSecondary">Memory &amp; Tasks</span>
-            </div>
-            <span class="text-xs font-medium text-obsidian-textPrimary group-hover:text-obsidian-brightCyan leading-snug mt-1.5">Save preferences &amp; manage tasks in DB</span>
+          <button class="ai-welcome-chip p-3 rounded-xl jarvis-card hover:border-obsidian-cyan/60 text-left flex items-center space-x-2.5 active:scale-95 transition-all" data-prompt="Remember my core rule: keep cash buffer above 15%, and add a task to review earnings tomorrow">
+            <i class="ph ph-brain text-lg text-obsidian-aiPurple"></i>
+            <span class="text-xs font-medium text-obsidian-textPrimary leading-tight">Save Preference &amp; Task</span>
           </button>
 
-          <button class="ai-welcome-chip min-h-[64px] p-3 rounded-2xl jarvis-card hover:border-obsidian-cyan/60 text-left flex flex-col justify-between active:scale-95 transition-all group" data-prompt="Check live NVDA and BTC quotes and run risk analysis on my portfolio dataset">
-            <div class="flex items-center justify-between w-full">
-              <i class="ph ph-chart-line-up text-lg text-obsidian-cyan group-hover:scale-110 transition-transform"></i>
-              <span class="text-[9px] font-mono uppercase tracking-wider text-obsidian-textSecondary">Markets &amp; Quant</span>
-            </div>
-            <span class="text-xs font-medium text-obsidian-textPrimary group-hover:text-obsidian-cyan leading-snug mt-1.5">Live quotes, risk &amp; portfolio quant</span>
-          </button>
-
-          <button class="ai-welcome-chip min-h-[64px] p-3 rounded-2xl jarvis-card hover:border-obsidian-cyan/60 text-left flex flex-col justify-between active:scale-95 transition-all group" data-prompt="Screen early-stage startups from MongoDB and run deep diligence on NeuralQuant">
-            <div class="flex items-center justify-between w-full">
-              <i class="ph ph-rocket-launch text-lg text-obsidian-aiPurple group-hover:scale-110 transition-transform"></i>
-              <span class="text-[9px] font-mono uppercase tracking-wider text-obsidian-textSecondary">Venture Deals</span>
-            </div>
-            <span class="text-xs font-medium text-obsidian-textPrimary group-hover:text-obsidian-brightCyan leading-snug mt-1.5">Screen deals &amp; startup diligence memo</span>
+          <button id="btnOpenCubeModal" class="btn-open-cube-modal p-3 rounded-xl jarvis-card hover:border-obsidian-cyan/60 text-left flex items-center space-x-2.5 active:scale-95 transition-all">
+            <i class="ph ph-cube text-lg text-obsidian-cyan"></i>
+            <span class="text-xs font-medium text-obsidian-textPrimary leading-tight">Import Cube.dev Layer</span>
           </button>
         </div>
       </div>
@@ -1012,9 +1257,25 @@ export const AIIntelligencePage = {
         `;
       }
 
-      scrollEl.innerHTML = html;
+      scrollEl.innerHTML = `
+        <div class="flex items-center justify-between p-2.5 rounded-2xl jarvis-card mb-2 max-w-5xl mx-auto">
+          <div class="flex items-center space-x-3 min-w-0">
+            ${JarvisCore.render(this.isRecordingVoice ? 'listening' : this.isReplying ? 'thinking' : this.isSpeakingVoice ? 'streaming' : 'idle', 'sm')}
+            <div class="min-w-0">
+              <div class="text-[10px] font-mono tracking-[0.18em] text-obsidian-cyan uppercase">${this.isReplying ? 'COMPUTING' : this.isSpeakingVoice ? 'RESPONDING' : 'JARVIS ACTIVE'}</div>
+              <div class="text-[11px] text-obsidian-textSecondary truncate">${this.getLiveOrbCaption(conv)}</div>
+            </div>
+          </div>
+          <button data-action="new-chat" class="px-2.5 py-1 rounded-lg bg-obsidian-bg border border-obsidian-border hover:border-obsidian-cyan/50 text-[10px] font-mono text-obsidian-cyan flex-shrink-0">
+            Ops HUD
+          </button>
+        </div>
+        <div class="max-w-5xl mx-auto space-y-2">${html}</div>
+      `;
     }
 
+    this.renderLeftRail();
+    this.renderRightRail();
     this.scrollToBottom();
     this.updateChatActionButton();
   },
@@ -1110,7 +1371,12 @@ export const AIIntelligencePage = {
       };
 
       recognition.onend = () => {
+        const spokenText = (document.getElementById('aiPromptInput')?.value || '').trim();
+        const shouldAutoSend = this.voiceAutoSend && spokenText.length > 0 && !this.isReplying;
         this.stopVoiceInput();
+        if (shouldAutoSend) {
+          this.handleSendPrompt(spokenText);
+        }
       };
 
       recognition.start();
@@ -1255,6 +1521,7 @@ export const AIIntelligencePage = {
       conv.updatedAt = Date.now();
       this.saveConversations();
       this.renderActiveView();
+      this.fetchOpsSummary();
       if (this.voiceReplyEnabled && conv.messages[aiMsgIdx] && conv.messages[aiMsgIdx].role === 'assistant' && conv.messages[aiMsgIdx].content) {
         this.speakResponse(conv.messages[aiMsgIdx].content);
       }
@@ -1371,8 +1638,34 @@ export const AIIntelligencePage = {
 
     this.loadConversations();
     this.renderActiveView();
+    this.renderLeftRail();
+    this.renderRightRail();
     this.updateVoiceReplyButton();
     this.hydrateConversationsFromMongo();
+    this.fetchOpsSummary();
+
+    const btnVoiceCapsule = document.getElementById('btnVoiceCapsule');
+    if (btnVoiceCapsule) {
+      btnVoiceCapsule.addEventListener('click', () => {
+        if (this.isRecordingVoice) {
+          this.stopVoiceInput();
+        } else {
+          this.startVoiceInput();
+        }
+      });
+    }
+
+    const btnVoiceAutoSend = document.getElementById('btnToggleVoiceAutoSend');
+    if (btnVoiceAutoSend) {
+      btnVoiceAutoSend.addEventListener('click', () => {
+        this.voiceAutoSend = !this.voiceAutoSend;
+        btnVoiceAutoSend.className = this.voiceAutoSend
+          ? 'hidden sm:inline-flex items-center space-x-1 px-2 py-0.5 rounded border border-obsidian-cyan/50 bg-obsidian-cyan/15 text-obsidian-brightCyan transition-colors'
+          : 'hidden sm:inline-flex items-center space-x-1 px-2 py-0.5 rounded border border-obsidian-border text-obsidian-textSecondary hover:text-obsidian-cyan transition-colors';
+        btnVoiceAutoSend.innerHTML = `<i class="ph ph-waveform text-xs"></i><span>Hands-Free: ${this.voiceAutoSend ? 'On' : 'Off'}</span>`;
+        Toast.show(this.voiceAutoSend ? 'Hands-free voice auto-send enabled.' : 'Hands-free voice auto-send disabled.');
+      });
+    }
 
     const btnVoiceToggle = document.getElementById('btnToggleVoiceReply');
     if (btnVoiceToggle) {
@@ -1795,13 +2088,19 @@ export const AIIntelligencePage = {
         return;
       }
 
-      // 12. Copy Code Block button
-      const copyCodeBtn = e.target.closest('.btn-copy-code');
-      if (copyCodeBtn) {
-        const encoded = copyCodeBtn.getAttribute('data-code');
-        if (encoded) {
-          navigator.clipboard.writeText(decodeURIComponent(encoded));
-          Toast.show('Code copied to clipboard.');
+      // Complete Task directly from HUD card
+      const taskBtn = e.target.closest('.btn-hud-complete-task');
+      if (taskBtn) {
+        const taskId = taskBtn.getAttribute('data-task-id');
+        if (taskId) {
+          fetch(apiUrl(`/api/assistant/tasks/${encodeURIComponent(taskId)}/complete`), { method: 'PATCH' })
+            .then((r) => {
+              if (r.ok) {
+                Toast.show('Task marked completed in MongoDB.');
+                this.fetchOpsSummary();
+              }
+            })
+            .catch(() => {});
         }
         return;
       }

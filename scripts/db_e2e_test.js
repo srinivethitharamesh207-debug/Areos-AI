@@ -121,7 +121,9 @@ async function main() {
 
   const wlRes = await fetchJson(`${BASE_API}/api/watchlist`);
   assert.ok(wlRes.items.length >= 5, 'Expected persisted watchlist items');
-  console.log('JARVIS Memory, Startups Diligence & Watchlist CRUD verified.');
+  const opsRes = await fetchJson(`${BASE_API}/api/assistant/ops-summary`);
+  assert.ok(opsRes.marketPulse.length >= 1 && opsRes.ventures?.totalDeals >= 12 && opsRes.ops?.subsystems?.mongodb === true);
+  console.log('JARVIS Memory, Startups Diligence, Watchlist & HUD Ops Summary verified.');
 
   console.log('\n=== 3. Python ML Service Direct MongoDB Kaggle Analytics ===');
   const mlHealth = await fetchJson(`${BASE_ML}/health`);

@@ -1362,6 +1362,57 @@ app.post('/api/assistant/conversations', async (req, res) => {
   }
 });
 
+app.get('/api/assistant/ops-summary', async (req, res) => {
+  try {
+    const mongoReady = isMongoConfigured();
+    const [quoteRes, portfolioRes, deals, openTasks, memories, mlHealth] = await Promise.all([
+      marketData.getQuotes(['NVDA', 'BTC-USD', '^GSPC']).catch(() => ({ quotes: {} })),
+      marketData.getLivePortfolioState().catch(() => null),
+      mongoReady ? getVentureDealsFromMongo(DEFAULT_VENTURE_DEALS).catch(() => DEFAULT_VENTURE_DEALS) : Promise.resolve(DEFAULT_VENTURE_DEALS),
+      mongoReady ? listTasksFromMongo('open').catch(() => []) : Promise.resolve([]),
+      mongoReady ? recallMemoryFacts('', 8).catch(() => []) : Promise.resolve([]),
+      mlClient.checkMLServiceHealth().catch(() => ({ status: 'offline' }))
+    ]);
+
+    const rawQuotes = quoteRes?.quotes ?? quoteRes;
+    const marketPulse = Array.isArray(rawQuotes)
+      ? rawQuotes
+      : Object.entries(rawQuotes || {}).map(([sym, q]) => ({ symbol: q?.symbol || sym, ...q }));
+
+    res.json({
+      timestamp: new Date().toISOString(),
+      marketPulse,
+      portfolio: portfolioRes
+        ? {
+            totalValue: portfolioRes.totalValue,
+            dayReturnPct: Number(portfolioRes.unrealizedPnLPercent ?? 0),
+            holdingsCount: (portfolioRes.holdings || []).length,
+            cashWeightPct: portfolioRes.totalValue > 0
+              ? Number((((portfolioRes.cashReserves || 0) / portfolioRes.totalValue) * 100).toFixed(1))
+              : 0
+          }
+        : null,
+      ventures: {
+        totalDeals: deals.length,
+        topDeals: deals.slice(0, 3).map((d) => ({ symbol: d.symbol, name: d.name, stage: d.stage, score: d.score, risk: d.risk }))
+      },
+      ops: {
+        openTasks,
+        memoriesCount: memories.length,
+        memories: memories.slice(0, 4),
+        subsystems: {
+          mongodb: mongoReady,
+          mlEngine: mlHealth?.status === 'ok',
+          yahooFeed: marketPulse.length > 0,
+          geminiActive: Boolean(process.env.GEMINI_API_KEY)
+        }
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/startups', async (req, res) => {
   try {
     const deals = isMongoConfigured() ? await getVentureDealsFromMongo(DEFAULT_VENTURE_DEALS) : DEFAULT_VENTURE_DEALS;

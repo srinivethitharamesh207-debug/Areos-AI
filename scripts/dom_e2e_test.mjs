@@ -119,13 +119,20 @@ async function main() {
   );
   console.log('   /startups and /watchlist verified.');
 
-  // 7. AI Intelligence Dual-Mode (General + Stocks) & Amber-Gold HUD Screenshot
-  console.log('7. Checking /ai-intelligence Amber-Gold HUD & Dual-Mode live chat DOM...');
+  // 7. AI Intelligence 3-Column JARVIS Command HUD & Dual-Mode live chat
+  console.log('7. Checking /ai-intelligence 3-column JARVIS HUD & Dual-Mode live chat DOM...');
   await page.goto(`${BASE_URL}/ai-intelligence`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(
+    () => (document.getElementById('hudOpsStripText')?.innerText || '').includes('VENTURE DEALS'),
+    { timeout: 12000 }
+  );
   const hasJarvisOrb = (await page.locator('[data-jarvis-state]').count()) > 0;
   assert.ok(hasJarvisOrb, 'JarvisCore orb must render on /ai-intelligence welcome view');
+  assert.ok((await page.locator('#jarvisLeftRail').count()) === 1, 'Left mission log rail must render');
+  assert.ok((await page.locator('#jarvisRightRail').count()) === 1, 'Right subsystems rail must render');
+  assert.ok((await page.locator('#btnVoiceCapsule').count()) === 1, 'Voice capsule button must render');
   assert.ok((await page.locator('#btnToggleVoiceReply').count()) === 1, 'Voice reply toggle must render');
-  await page.screenshot({ path: 'C:/Users/srini/.gemini/antigravity/brain/3e49439d-35be-49ff-99b8-f85ecce3f8de/jarvis_hud_live.png' });
+  await page.screenshot({ path: 'C:/Users/srini/.gemini/antigravity/brain/3e49439d-35be-49ff-99b8-f85ecce3f8de/jarvis_hud_v2.png' });
 
   // 7a. Non-financial general question (no forced finance pivot)
   await page.fill('#aiPromptInput', 'What is the time complexity of binary search? Answer in one sentence.');
